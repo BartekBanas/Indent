@@ -35,6 +35,7 @@ pub fn run() {
             }
             tray::setup(handle, data.settings.always_on_top)?;
             shortcut::register_initial_shortcut(handle, &data.settings.shortcut);
+            window.set_zoom(data.settings.zoom)?;
             window_manager::show_window(&window)?;
             Ok(())
         })

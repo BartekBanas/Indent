@@ -3,7 +3,7 @@ import type { AppSettings, TaskNode } from '../domain/types.ts';
 import type { HostBridge } from '../bridge/hostBridge.ts';
 
 const TASK_SAVE_DELAY = 150;
-const OPACITY_SAVE_DELAY = 80;
+const SETTINGS_SAVE_DELAY = 80;
 
 interface TaskSaves {
   schedule(tasks: TaskNode[]): void;
@@ -41,9 +41,11 @@ export function createTaskSaves(bridge: HostBridge): TaskSaves {
   };
 }
 
+type SliderSettings = Partial<Pick<AppSettings, 'opacity' | 'zoom'>>;
+
 interface SettingsSaves {
   receive(settings: AppSettings): void;
-  setOpacity(opacity: number): void;
+  schedule(patch: SliderSettings): void;
   update(patch: Partial<AppSettings>): Promise<void>;
   setShortcut(shortcut: string): Promise<void>;
   toggleAlwaysOnTop(): Promise<boolean>;
@@ -56,14 +58,12 @@ export function createSettingsSaves(
   let saved: AppSettings = DEFAULT_SETTINGS;
   let hostRevision: number = 0;
   let tail: Promise<void> = Promise.resolve();
-  let pendingOpacity: number | null = null;
+  let pending: SliderSettings | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const optimistic: Set<Partial<AppSettings>> = new Set();
 
   function publish(): void {
-    const settings: AppSettings = Object.assign({}, saved, ...optimistic);
-    if (pendingOpacity !== null) settings.opacity = pendingOpacity;
-    onChange(settings);
+    onChange(Object.assign({}, saved, ...optimistic, pending));
   }
 
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -93,10 +93,10 @@ export function createSettingsSaves(
 
   function flush(): Promise<void> {
     clearTimeout(timer);
-    if (pendingOpacity === null) return tail;
-    const opacity: number = pendingOpacity;
-    pendingOpacity = null;
-    return update({ opacity }, true);
+    if (pending === null) return tail;
+    const patch = pending;
+    pending = null;
+    return update(patch, true);
   }
 
   return {
@@ -105,11 +105,11 @@ export function createSettingsSaves(
       hostRevision++;
       publish();
     },
-    setOpacity(opacity: number): void {
-      pendingOpacity = Math.min(1, Math.max(0.35, opacity));
+    schedule(patch: SliderSettings): void {
+      pending = { ...pending, ...patch };
       publish();
       clearTimeout(timer);
-      timer = setTimeout((): void => { void flush().catch(console.error); }, OPACITY_SAVE_DELAY);
+      timer = setTimeout((): void => { void flush().catch(console.error); }, SETTINGS_SAVE_DELAY);
     },
     update: (patch: Partial<AppSettings>): Promise<void> => update(patch, true),
     setShortcut: (shortcut: string): Promise<void> => update({ shortcut }, false),

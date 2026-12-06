@@ -11,6 +11,7 @@ export type ThemeMode = 'system' | 'dark' | 'light';
 
 export interface AppSettings {
   opacity: number;
+  zoom: number;
   theme: ThemeMode;
   shortcut: string;
   alwaysOnTop: boolean;
@@ -33,6 +34,7 @@ export interface AppData {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   opacity: 0.9,
+  zoom: 1,
   theme: 'dark',
   shortcut: 'Ctrl+Shift+Space',
   alwaysOnTop: false,

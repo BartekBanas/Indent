@@ -237,17 +237,74 @@ describe('useIndentStore', () => {
     expect((await bridge.loadState()).settings.opacity).toBe(0.5);
   });
 
-  it('syncs a tray pin change without losing the pending opacity and flushes both values', async () => {
+  it('applies zoom immediately and saves the latest zoom and opacity together', async () => {
+    const bridge = createMemoryAdapter({ persistToStorage: true });
+    const update = vi.spyOn(bridge, 'updateSettings');
+    const { result } = await mountStore(bridge);
+
+    act(() => result.current.setZoom(1.234));
+    expect(result.current.settings.zoom).toBe(1.23);
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    act(() => {
+      result.current.setOpacity(0.65);
+      result.current.setZoom(1.1 + 0.15);
+    });
+    expect(result.current.settings).toMatchObject({ opacity: 0.65, zoom: 1.25 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(79); });
+    expect(update).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(update).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_SETTINGS, opacity: 0.65, zoom: 1.25 });
+
+    const restored = await mountStore(createMemoryAdapter({ persistToStorage: true }));
+    expect(restored.result.current.settings.zoom).toBe(1.25);
+  });
+
+  it('clamps zoom steps and uses the default for a non-finite value', async () => {
+    const { result } = await mountStore(createMemoryAdapter());
+    act(() => result.current.setZoom(0.25));
+    expect(result.current.settings.zoom).toBe(0.75);
+    act(() => result.current.stepZoom(-0.1));
+    expect(result.current.settings.zoom).toBe(0.75);
+    act(() => result.current.stepZoom(0.1));
+    expect(result.current.settings.zoom).toBe(0.85);
+    act(() => result.current.setZoom(2));
+    expect(result.current.settings.zoom).toBe(1.5);
+    act(() => result.current.setZoom(Number.NaN));
+    expect(result.current.settings.zoom).toBe(1);
+  });
+
+  it('restores saved zoom after a rejected save and allows another change', async () => {
+    const bridge = createMemoryAdapter();
+    vi.spyOn(bridge, 'updateSettings').mockRejectedValueOnce('Disk unavailable');
+    const { result } = await mountStore(bridge);
+
+    await act(async () => {
+      result.current.setZoom(1.1);
+      await expect(result.current.flushPendingSaves()).rejects.toBe('Disk unavailable');
+    });
+    expect(result.current.settings.zoom).toBe(1);
+
+    await act(async () => {
+      result.current.setZoom(1.15);
+      await result.current.flushPendingSaves();
+    });
+    expect((await bridge.loadState()).settings.zoom).toBe(1.15);
+  });
+
+  it('syncs a tray pin change while opacity and zoom are pending', async () => {
     const bridge: MemoryAdapter = createMemoryAdapter();
     const { result } = await mountStore(bridge);
-    act(() => result.current.setOpacity(0.55));
+    act(() => {
+      result.current.setOpacity(0.55);
+      result.current.setZoom(1.45);
+    });
     act(() => bridge.emitSettingsChanged({ ...DEFAULT_SETTINGS, alwaysOnTop: true }));
-    expect(result.current.settings).toMatchObject({ opacity: 0.55, alwaysOnTop: true });
+    expect(result.current.settings).toMatchObject({ opacity: 0.55, zoom: 1.45, alwaysOnTop: true });
 
     await act(async () => { await result.current.flushPendingSaves(); });
-    expect((await bridge.loadState()).settings).toMatchObject({ opacity: 0.55, alwaysOnTop: true });
+    expect((await bridge.loadState()).settings).toMatchObject({ opacity: 0.55, zoom: 1.45, alwaysOnTop: true });
     await act(async () => { await result.current.toggleAlwaysOnTop(); });
-    expect(result.current.settings).toMatchObject({ opacity: 0.55, alwaysOnTop: false });
+    expect(result.current.settings).toMatchObject({ opacity: 0.55, zoom: 1.45, alwaysOnTop: false });
   });
 
   it('updates the theme and the completed filter without creating task undo entries', async () => {
@@ -288,6 +345,12 @@ describe('useIndentStore', () => {
 });
 
 describe('memory bridge', () => {
+  it('defaults zoom when older browser storage lacks the field', async () => {
+    window.localStorage.setItem('indent:state', JSON.stringify({ version: 1, tasks: [], settings: { opacity: 0.55 } }));
+    const { result } = await mountStore(createMemoryAdapter({ persistToStorage: true }));
+    expect(result.current.settings).toMatchObject({ zoom: 1, opacity: 0.55 });
+  });
+
   it('round-trips an isolated snapshot through optional browser storage', async () => {
     const bridge: MemoryAdapter = createMemoryAdapter({ persistToStorage: true });
     const root: TaskNode = task('stored', { children: [task('child')] });

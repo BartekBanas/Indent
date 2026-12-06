@@ -3,7 +3,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { CSSProperties, ReactElement } from 'react';
 import { createHostBridge } from './bridge/hostBridge.ts';
 import type { HostBridge } from './bridge/hostBridge.ts';
+import { DEFAULT_SETTINGS } from './domain/types.ts';
 import type { ThemeMode } from './domain/types.ts';
+import { ZOOM_STEP } from './domain/zoom.ts';
 import { useIndentStore } from './state/useIndentStore.ts';
 import { useWindowMotion } from './state/useWindowMotion.ts';
 import { EASE_WINDOW_OUT, SPRING_WINDOW_IN } from './ui/motion.ts';
@@ -16,6 +18,11 @@ import { WindowChrome } from './ui/WindowChrome.tsx';
 const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 const WINDOW_VISIBLE = { opacity: 1, scale: 1, y: 0 };
 const WINDOW_HIDDEN = { opacity: 0, scale: 0.985, y: 3 };
+const ZOOM_KEYS = new Map([
+  ['=', 0.1], ['+', 0.1], ['NumpadAdd', 0.1],
+  ['-', -0.1], ['_', -0.1], ['NumpadSubtract', -0.1],
+  ['0', 0], ['Numpad0', 0],
+]);
 
 function useEffectiveTheme(preference: ThemeMode): 'dark' | 'light' {
   const [dark, setDark] = useState(() => window.matchMedia?.(SYSTEM_DARK).matches ?? false);
@@ -48,9 +55,10 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
   const settingsOpen = settingsReveal === quickAddFocusTick && phase !== 'hiding';
   const closeSettings = useCallback(() => setSettingsReveal(null), []);
   const theme = useEffectiveTheme(store.settings.theme);
-  const { undo, redo, editingId, stopEditing } = store;
+  const { undo, redo, editingId, stopEditing, setZoom, stepZoom } = store;
   const frameStyle: CSSProperties & { '--surface-opacity': number } = {
     '--surface-opacity': store.settings.opacity,
+    zoom: bridge.isNative ? undefined : store.settings.zoom,
   };
 
   useLayoutEffect(() => {
@@ -85,6 +93,13 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
         return;
       }
       if (altKey || metaKey) return;
+      const zoomDelta = ctrlKey ? ZOOM_KEYS.get(event.code) ?? ZOOM_KEYS.get(key) : undefined;
+      if (zoomDelta !== undefined) {
+        event.preventDefault();
+        if (zoomDelta === 0) setZoom(DEFAULT_SETTINGS.zoom);
+        else stepZoom(zoomDelta);
+        return;
+      }
       if (ctrlKey && (key === 'z' || key === 'y')) {
         event.preventDefault();
         (key === 'y' || shiftKey ? redo : undo)();
@@ -100,7 +115,17 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
     }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [closeSettings, editingId, phase, quickAddText, redo, requestHide, settingsOpen, stopEditing, undo]);
+  }, [closeSettings, editingId, phase, quickAddText, redo, requestHide, settingsOpen, setZoom, stepZoom, stopEditing, undo]);
+
+  useEffect(() => {
+    function handleWheel(event: WheelEvent): void {
+      if (event.defaultPrevented || !event.ctrlKey || phase === 'hiding') return;
+      event.preventDefault();
+      if (event.deltaY !== 0) stepZoom(-Math.sign(event.deltaY) * ZOOM_STEP);
+    }
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    return () => window.removeEventListener('wheel', handleWheel);
+  }, [phase, stepZoom]);
 
   return (
     <MotionConfig reducedMotion="user">

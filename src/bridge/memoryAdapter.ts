@@ -1,5 +1,6 @@
 import { DEFAULT_APP_DATA, DEFAULT_SETTINGS } from '../domain/types.ts';
 import type { AppData, AppSettings, TaskNode } from '../domain/types.ts';
+import { normalizeZoom } from '../domain/zoom.ts';
 import type { HostBridge, HostEventHandlers } from './hostBridge.ts';
 
 const STORAGE_KEY = 'indent:state';
@@ -23,7 +24,10 @@ function readData(storage: Storage | undefined): AppData {
         return {
           version: data.version,
           tasks: data.tasks,
-          settings: { ...DEFAULT_SETTINGS, ...data.settings },
+          settings: {
+            ...DEFAULT_SETTINGS, ...data.settings,
+            zoom: normalizeZoom(data.settings?.zoom ?? DEFAULT_SETTINGS.zoom),
+          },
           windowBounds: data.windowBounds ?? null,
         };
       }
@@ -61,7 +65,11 @@ export function createMemoryAdapter({ persistToStorage = false }: MemoryOptions 
     loadState: async (): Promise<AppData> => structuredClone(data),
     saveTasks: async (tasks: TaskNode[]): Promise<void> => save({ ...data, tasks }),
     updateSettings: async (settings: AppSettings): Promise<AppSettings> => {
-      emitSettingsChanged({ ...settings, opacity: Math.min(1, Math.max(0.35, settings.opacity)) });
+      emitSettingsChanged({
+        ...settings,
+        opacity: Math.min(1, Math.max(0.35, settings.opacity)),
+        zoom: normalizeZoom(settings.zoom),
+      });
       return { ...data.settings };
     },
     hideWindowNow: noNativeWindow,

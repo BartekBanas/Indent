@@ -1,7 +1,7 @@
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::{
-    models::{AppData, AppSettings, TaskNode},
+    models::{AppData, AppSettings, TaskNode, normalize_zoom},
     shortcut,
     storage::AppState,
     tray, window_manager,
@@ -53,6 +53,7 @@ fn save_settings(
 ) -> Result<AppSettings, String> {
     let window = window_manager::main_window(app)?;
     next.opacity = next.opacity.clamp(0.35, 1.0);
+    next.zoom = normalize_zoom(next.zoom);
 
     let shortcut_changed = next.shortcut != current.shortcut;
     let previous_binding = if shortcut_changed {
@@ -63,9 +64,15 @@ fn save_settings(
         None
     };
     let top_changed = next.always_on_top != current.always_on_top;
+    let zoom_changed = (next.zoom - current.zoom).abs() > f64::EPSILON;
     let save = || -> Result<AppSettings, String> {
         if top_changed {
             set_always_on_top(app, &window, next.always_on_top)?;
+        }
+        if zoom_changed {
+            window
+                .set_zoom(next.zoom)
+                .map_err(|error| error.to_string())?;
         }
         Ok(app
             .state::<AppState>()
@@ -73,6 +80,9 @@ fn save_settings(
             .settings)
     };
     let saved = save().map_err(|mut error| {
+        if zoom_changed && let Err(restore_error) = window.set_zoom(current.zoom) {
+            error.push_str(&format!(". Could not restore zoom: {restore_error}"));
+        }
         if top_changed
             && let Err(restore_error) = set_always_on_top(app, &window, current.always_on_top)
         {

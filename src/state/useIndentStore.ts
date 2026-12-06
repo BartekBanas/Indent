@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS } from '../domain/types.ts';
 import type {
   AppData, AppSettings, DropPosition, FlatTaskRow, TaskNode, TaskStats, ThemeMode,
 } from '../domain/types.ts';
+import { normalizeZoom, ZOOM_STEP } from '../domain/zoom.ts';
 import { createSettingsSaves, createTaskSaves } from './persistence.ts';
 
 interface UndoToast {
@@ -56,6 +57,8 @@ interface StoreActions {
   startEditing(id: string): void;
   stopEditing(id: string): void;
   setOpacity(opacity: number): void;
+  setZoom(zoom: number): void;
+  stepZoom(delta: number): void;
   setTheme(theme: ThemeMode): void;
   setShowCompleted(show: boolean): void;
   setShortcut(shortcut: string): Promise<ShortcutResult>;
@@ -150,6 +153,11 @@ function createStore(bridge: HostBridge): Store {
     }
   }
 
+  function setZoom(zoom: number): void {
+    const next = normalizeZoom(zoom);
+    if (state.loaded && next !== state.settings.zoom) settingsSaves.schedule({ zoom: next });
+  }
+
   const actions: StoreActions = {
     addRootTask: (text: string): string | null =>
       state.loaded ? add(tree.addRootTask(state.tasks, text), false) : null,
@@ -195,7 +203,13 @@ function createStore(bridge: HostBridge): Store {
       if (state.editingId === id) setState({ editingId: null });
     },
     setOpacity(opacity: number): void {
-      if (state.loaded && Number.isFinite(opacity)) settingsSaves.setOpacity(opacity);
+      if (state.loaded && Number.isFinite(opacity)) {
+        settingsSaves.schedule({ opacity: Math.min(1, Math.max(0.35, opacity)) });
+      }
+    },
+    setZoom,
+    stepZoom(delta: number): void {
+      setZoom(Math.round((state.settings.zoom + delta) / ZOOM_STEP) * ZOOM_STEP);
     },
     setTheme(theme: ThemeMode): void {
       if (state.loaded) void settingsSaves.update({ theme }).catch(console.error);

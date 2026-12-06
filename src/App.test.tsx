@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
 import { createMemoryAdapter } from './bridge/memoryAdapter.ts';
 import { createTask } from './domain/taskTree.ts';
+import { DEFAULT_SETTINGS } from './domain/types.ts';
 import type { TaskNode } from './domain/types.ts';
 
-async function mountApp(tasks: TaskNode[] = []) {
-  const bridge = createMemoryAdapter();
+async function mountApp(tasks: TaskNode[] = [], bridge = createMemoryAdapter()) {
   await bridge.saveTasks(tasks);
   const user = userEvent.setup();
   render(<App hostBridge={bridge} />);
@@ -150,6 +150,70 @@ describe('Indent', () => {
     await user.click(add);
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(add).toHaveFocus();
+  });
+
+  it('zooms from Settings and resets when the percentage is clicked', async () => {
+    const { bridge, user } = await mountApp();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const slider = screen.getByRole('slider', { name: 'Zoom' });
+    const frame = screen.getByRole('main');
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+    expect(frame.style.zoom).toBe('1');
+
+    fireEvent.change(slider, { target: { value: '1.15' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '115%');
+    expect(frame.style.zoom).toBe('1.15');
+    await waitFor(async () => expect((await bridge.loadState()).settings.zoom).toBe(1.15));
+
+    await user.click(screen.getByTitle('Reset zoom'));
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+    expect(frame.style.zoom).toBe('1');
+    await waitFor(async () => expect((await bridge.loadState()).settings.zoom).toBe(1));
+  });
+
+  it.each([
+    { increase: { key: '=' }, decrease: { key: '-' }, reset: { key: '0' } },
+    { increase: { key: '+', shiftKey: true }, decrease: { key: '_', shiftKey: true }, reset: { key: '0' } },
+    { increase: { code: 'NumpadAdd' }, decrease: { code: 'NumpadSubtract' }, reset: { code: 'Numpad0' } },
+  ])('handles zoom keys $increase and $decrease and prevents browser zoom', async ({ increase, decrease, reset }) => {
+    const { add } = await mountApp();
+    const frame = screen.getByRole('main');
+    const chord = { ctrlKey: true, cancelable: true };
+
+    expect(fireEvent.keyDown(add, { ...chord, ...increase })).toBe(false);
+    expect(frame.style.zoom).toBe('1.1');
+    expect(fireEvent.keyDown(add, { ...chord, ...increase })).toBe(false);
+    expect(frame.style.zoom).toBe('1.2');
+    expect(fireEvent.keyDown(add, { ...chord, ...decrease })).toBe(false);
+    expect(frame.style.zoom).toBe('1.1');
+    expect(fireEvent.keyDown(add, { ...chord, ...reset })).toBe(false);
+    expect(frame.style.zoom).toBe('1');
+  });
+
+  it('changes zoom by five percentage points on Ctrl+wheel and leaves ordinary wheel events alone', async () => {
+    const { tree } = await mountApp();
+    const frame = screen.getByRole('main');
+
+    expect(fireEvent.wheel(tree, { deltaY: -120, cancelable: true })).toBe(true);
+    expect(frame.style.zoom).toBe('1');
+    expect(fireEvent.wheel(tree, { ctrlKey: true, deltaY: -120, cancelable: true })).toBe(false);
+    expect(frame.style.zoom).toBe('1.05');
+    expect(fireEvent.wheel(tree, { ctrlKey: true, deltaY: 120, cancelable: true })).toBe(false);
+    expect(frame.style.zoom).toBe('1');
+  });
+
+  it('shows saved native zoom without applying CSS zoom', async () => {
+    const bridge = { ...createMemoryAdapter(), isNative: true };
+    await bridge.updateSettings({ ...DEFAULT_SETTINGS, zoom: 1.25 });
+    const { user } = await mountApp([], bridge);
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const slider = screen.getByRole('slider', { name: 'Zoom' });
+    expect(slider).toHaveAttribute('aria-valuetext', '125%');
+
+    fireEvent.change(slider, { target: { value: '1.35' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '135%');
+    expect(screen.getByRole('main').style.zoom).toBe('');
+    await waitFor(async () => expect((await bridge.loadState()).settings.zoom).toBe(1.35));
   });
 
   it('records shortcut chords, handles OS rejection, and cancels recording before closing Settings', async () => {

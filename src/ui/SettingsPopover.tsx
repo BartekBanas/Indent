@@ -1,16 +1,52 @@
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactElement, RefObject } from 'react';
+import { DEFAULT_SETTINGS } from '../domain/types.ts';
 import type { ThemeMode } from '../domain/types.ts';
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../domain/zoom.ts';
 import type { IndentStore } from '../state/useIndentStore.ts';
 import { SPRING_PILL, SPRING_POPOVER } from './motion.ts';
 import { ShortcutRecorder } from './ShortcutRecorder.tsx';
 
-const MIN_OPACITY = 0.35;
-const MAX_OPACITY = 1;
 const THEMES: readonly { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' },
 ];
+
+interface SettingsSliderProps {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onChange(value: number): void;
+  resetTo?: number;
+}
+
+function SettingsSlider({ id, label, value, min, max, step, inputRef, onChange, resetTo }: SettingsSliderProps): ReactElement {
+  const percentage = `${Math.round(value * 100)}%`;
+  const sliderStyle: CSSProperties & { '--slider-fill': string } = {
+    '--slider-fill': `${(value - min) / (max - min) * 100}%`,
+  };
+
+  return (
+    <div className="settings-row">
+      <label htmlFor={id}>{label}</label>
+      <div className="settings-slider-control">
+        <input id={id} ref={inputRef} className="settings-slider" type="range"
+          min={min} max={max} step={step} value={value} aria-valuetext={percentage}
+          style={sliderStyle} onChange={event => onChange(event.target.valueAsNumber)} />
+        {resetTo === undefined ? (
+          <output className="count" htmlFor={id}>{percentage}</output>
+        ) : (
+          <button type="button" className="count" aria-label={`Reset zoom (${percentage})`}
+            title={value === resetTo ? undefined : 'Reset zoom'} onClick={() => onChange(resetTo)}>{percentage}</button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface SettingsPopoverProps {
   id: string;
@@ -23,11 +59,7 @@ interface SettingsPopoverProps {
 export function SettingsPopover({ id, open, anchorRef, store, onClose }: SettingsPopoverProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
-  const { opacity, theme, shortcut, showCompleted } = store.settings;
-  const percentage = `${Math.round(opacity * 100)}%`;
-  const sliderStyle: CSSProperties & { '--slider-fill': string } = {
-    '--slider-fill': `${(opacity - MIN_OPACITY) / (MAX_OPACITY - MIN_OPACITY) * 100}%`,
-  };
+  const { opacity, zoom, theme, shortcut, showCompleted } = store.settings;
 
   useLayoutEffect(() => {
     if (open) sliderRef.current?.focus({ preventScroll: true });
@@ -54,15 +86,10 @@ export function SettingsPopover({ id, open, anchorRef, store, onClose }: Setting
             const next = event.relatedTarget;
             if (next && !event.currentTarget.contains(next) && !anchorRef.current?.contains(next)) onClose();
           }}>
-          <div className="settings-row">
-            <label htmlFor={`${id}-opacity`}>Opacity</label>
-            <div className="opacity-control">
-              <input id={`${id}-opacity`} ref={sliderRef} className="opacity-slider" type="range"
-                min={MIN_OPACITY} max={MAX_OPACITY} step={0.01} value={opacity} aria-valuetext={percentage}
-                style={sliderStyle} onChange={event => store.setOpacity(event.target.valueAsNumber)} />
-              <output className="count" htmlFor={`${id}-opacity`}>{percentage}</output>
-            </div>
-          </div>
+          <SettingsSlider id={`${id}-opacity`} label="Opacity" value={opacity} min={0.35} max={1} step={0.01}
+            inputRef={sliderRef} onChange={store.setOpacity} />
+          <SettingsSlider id={`${id}-zoom`} label="Zoom" value={zoom} min={MIN_ZOOM} max={MAX_ZOOM} step={ZOOM_STEP}
+            onChange={store.setZoom} resetTo={DEFAULT_SETTINGS.zoom} />
           <div className="settings-row">
             <span id={`${id}-theme`}>Theme</span>
             <div className="theme-options" role="group" aria-labelledby={`${id}-theme`}>

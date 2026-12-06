@@ -6,7 +6,7 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-use crate::models::{AppData, AppSettings};
+use crate::models::{AppData, AppSettings, normalize_zoom};
 
 pub struct AppState {
     data: Mutex<AppData>,
@@ -16,8 +16,12 @@ pub struct AppState {
 impl AppState {
     pub fn new(path: PathBuf) -> Self {
         let store = JsonStore { path };
-        let data = Mutex::new(store.load());
-        Self { data, store }
+        let mut data = store.load();
+        data.settings.zoom = normalize_zoom(data.settings.zoom);
+        Self {
+            data: Mutex::new(data),
+            store,
+        }
     }
 
     pub fn load(&self) -> Result<AppData, String> {
@@ -139,6 +143,22 @@ mod tests {
         assert!(data.tasks.is_empty());
         assert!(data.window_bounds.is_none());
         assert_eq!(data.settings, AppSettings::default());
+    }
+
+    #[test]
+    fn saved_zoom_is_clamped_when_state_loads() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        let data = AppData {
+            settings: AppSettings {
+                zoom: 2.0,
+                ..AppSettings::default()
+            },
+            ..AppData::default()
+        };
+        fs::write(&path, serde_json::to_vec(&data).unwrap()).unwrap();
+
+        assert_eq!(AppState::new(path).settings().unwrap().zoom, 1.5);
     }
 
     #[test]
