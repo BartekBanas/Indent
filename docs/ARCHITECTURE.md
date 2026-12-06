@@ -4,14 +4,16 @@ Indent is a keyboard-first desktop task tree. React owns editing and rendering. 
 
 ## Development paths
 
-Use a checkout path without `#` for `pnpm tauri dev` and frontend tests. Vite can treat `#` in a path as a URL fragment when loading modules, including under `C:\Programming\C#\Indent`. The production build and Rust checks work from that path.
+Use a checkout path without `#` for `pnpm tauri dev`. Vite can treat `#` in a path as a URL fragment when loading modules, including under `C:\Programming\C#\Indent`. Vitest uses Node's loader if the config path contains `#`. Use explicit file extensions in imports that the tests load.
 
 ## Module map
 
 | Module | Responsibility |
 | --- | --- |
 | `src/` | React entry point and placeholder. Later frontend stages add the task tree, Quick Add, and settings. |
-| `hostBridge` | Frontend seam for typed IPC and event subscriptions. UI code uses the bridge and tests can supply an in-memory adapter. |
+| `src/domain/` | Task tree operations, visible rows, task counts, and undo history. |
+| `src/bridge/` | Typed IPC and event subscriptions. Browser development and tests use an in-memory adapter. |
+| `src/state/` | React state, debounced saves, and window motion. |
 | `src-tauri/src/models.rs` | Shared JSON and IPC data model. |
 | `src-tauri/src/commands.rs` | IPC commands and coordination of native settings changes. |
 | `src-tauri/src/storage.rs` | In-memory state and atomic JSON persistence. |
@@ -42,7 +44,9 @@ IPC payloads and on-disk fields use camelCase. An empty install starts with sche
 | `toggle_always_on_top` | None | Saved `alwaysOnTop` boolean |
 | `quit_app` | None | Exits the app |
 
-`indent://window-shown` tells the frontend to animate the window in and focus Quick Add. `indent://window-hide-requested` asks it to play a 110 ms exit animation before calling `hide_window_now`. Both events carry an empty payload. The frontend reads the initial state on mount.
+`indent://window-shown` tells the frontend to animate the window in and focus Quick Add. `indent://window-hide-requested` starts a 115 ms exit animation. The frontend flushes pending saves during the animation and calls `hide_window_now` after both finish. These two events carry an empty payload.
+
+The frontend loads state on mount. After a successful settings save, the host emits `indent://settings-changed` with the saved `AppSettings`. The event also covers Always on Top changes from the system tray.
 
 The host serializes changes to tasks, settings, and bounds through one mutex. The store syncs a temporary file before renaming it over `state.json` in the Tauri app data directory. On invalid JSON or an invalid payload, the store moves the original to `state.json.corrupt` and loads defaults.
 

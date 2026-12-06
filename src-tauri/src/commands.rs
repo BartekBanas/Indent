@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::{
     models::{AppData, AppSettings, TaskNode},
@@ -72,7 +72,7 @@ fn save_settings(
             .update(|data| data.settings = next.clone())?
             .settings)
     };
-    save().map_err(|mut error| {
+    let saved = save().map_err(|mut error| {
         if top_changed
             && let Err(restore_error) = set_always_on_top(app, &window, current.always_on_top)
         {
@@ -87,7 +87,9 @@ fn save_settings(
             }
         }
         error
-    })
+    })?;
+    let _ = app.emit("indent://settings-changed", &saved);
+    Ok(saved)
 }
 
 fn set_always_on_top(app: &AppHandle, window: &WebviewWindow, value: bool) -> Result<(), String> {
