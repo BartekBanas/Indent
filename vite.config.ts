@@ -5,7 +5,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
-  // Rolldown's dependency scan treats a hash in the project path as a URL fragment.
-  optimizeDeps: { noDiscovery: import.meta.dirname.includes('#') },
+  server: {
+    port: 1420,
+    strictPort: true,
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
 });

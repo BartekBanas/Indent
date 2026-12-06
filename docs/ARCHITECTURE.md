@@ -2,6 +2,10 @@
 
 Indent is a keyboard-first desktop task tree. React owns editing and rendering. The Tauri host owns the JSON file, native window, system tray, and global shortcut.
 
+## Development paths
+
+Use a checkout path without `#` for `pnpm tauri dev` and frontend tests. Vite can treat `#` in a path as a URL fragment when loading modules, including under `C:\Programming\C#\Indent`. The production build and Rust checks work from that path.
+
 ## Module map
 
 | Module | Responsibility |
