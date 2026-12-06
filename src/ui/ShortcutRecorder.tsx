@@ -3,15 +3,27 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import type { IndentStore } from '../state/useIndentStore.ts';
 
 const MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'AltGraph', 'OS']);
+const NAMED_KEYS = new Set([
+  'Space', 'Backspace', 'Tab', 'Enter', 'Escape', 'CapsLock', 'NumLock', 'ScrollLock',
+  'PageUp', 'PageDown', 'End', 'Home', 'Insert', 'Delete', 'PrintScreen', 'Pause',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'AudioVolumeUp', 'AudioVolumeDown', 'AudioVolumeMute',
+  'MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaTrackNext', 'MediaTrackPrevious',
+]);
+const PUNCTUATION_CODES = new Set([
+  'Backquote', 'Backslash', 'BracketLeft', 'BracketRight', 'Comma', 'Equal',
+  'Minus', 'Period', 'Quote', 'Semicolon', 'Slash',
+]);
 
-function shortcutKey({ key, code }: KeyboardEvent): string {
-  if (key === ' ') return 'Space';
-  if (key.startsWith('Arrow')) return key.slice(5);
+function shortcutKey({ key, code }: KeyboardEvent): string | null {
+  if (/^Numpad(?:[0-9]|Add|Decimal|Divide|Enter|Multiply|Subtract)$/.test(code)) return code;
+  if (code.startsWith('Numpad')) return null;
+  if (/^[A-Z0-9]$/i.test(key)) return key.toUpperCase();
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
-  if (/^Digit\d$/.test(code)) return code.slice(5);
-  if (code.startsWith('Numpad')) return code;
-  if (key.length === 1) return /^[a-z0-9]$/i.test(key) ? key.toUpperCase() : code;
-  return key;
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (PUNCTUATION_CODES.has(code)) return code;
+  if (key === ' ') return 'Space';
+  return NAMED_KEYS.has(key) || /^F(?:[1-9]|1[0-9]|2[0-4])$/.test(key) ? key : null;
 }
 
 interface ShortcutRecorderProps {
@@ -37,9 +49,13 @@ export function ShortcutRecorder({ shortcut, onRecord }: ShortcutRecorderProps):
     }
     if (MODIFIER_KEYS.has(key) || event.repeat || event.nativeEvent.isComposing) return;
 
-    const mainKey = shortcutKey(event);
-    if (!modifiers.length || !mainKey) {
+    if (!modifiers.length) {
       setError('Use a modifier and a key.');
+      return;
+    }
+    const mainKey = shortcutKey(event);
+    if (!mainKey || event.getModifierState('AltGraph')) {
+      setError('Use a supported shortcut key.');
       return;
     }
 

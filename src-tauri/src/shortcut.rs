@@ -147,6 +147,75 @@ mod tests {
     }
 
     #[test]
+    fn recorder_chords_round_trip_through_the_plugin_parser() {
+        let keys = ('A'..='Z')
+            .chain('0'..='9')
+            .map(|key| key.to_string())
+            .chain((1..=24).map(|key| format!("F{key}")))
+            .chain((0..=9).map(|key| format!("Numpad{key}")))
+            .chain(
+                [
+                    "Space",
+                    "Backspace",
+                    "Tab",
+                    "Enter",
+                    "Escape",
+                    "CapsLock",
+                    "NumLock",
+                    "ScrollLock",
+                    "PageUp",
+                    "PageDown",
+                    "End",
+                    "Home",
+                    "Insert",
+                    "Delete",
+                    "PrintScreen",
+                    "Pause",
+                    "ArrowUp",
+                    "ArrowDown",
+                    "ArrowLeft",
+                    "ArrowRight",
+                    "AudioVolumeUp",
+                    "AudioVolumeDown",
+                    "AudioVolumeMute",
+                    "MediaPlay",
+                    "MediaPause",
+                    "MediaPlayPause",
+                    "MediaStop",
+                    "MediaTrackNext",
+                    "MediaTrackPrevious",
+                    "Backquote",
+                    "Backslash",
+                    "BracketLeft",
+                    "BracketRight",
+                    "Comma",
+                    "Equal",
+                    "Minus",
+                    "Period",
+                    "Quote",
+                    "Semicolon",
+                    "Slash",
+                    "NumpadAdd",
+                    "NumpadDecimal",
+                    "NumpadDivide",
+                    "NumpadEnter",
+                    "NumpadMultiply",
+                    "NumpadSubtract",
+                ]
+                .map(str::to_owned),
+            );
+        for key in keys {
+            let chord = format!("Ctrl+Alt+Shift+Super+{key}");
+            let normalized = validate_shortcut_string(&chord).unwrap();
+            assert_eq!(normalized, chord);
+            assert_eq!(
+                parse_shortcut(&normalized).unwrap(),
+                chord.parse::<Shortcut>().unwrap()
+            );
+        }
+    }
+
+    #[test]
     fn rejects_missing_modifiers_or_key() {
         for invalid in ["", "K", "Space", "Ctrl", "Ctrl+Shift", "Ctrl+"] {
             assert!(
