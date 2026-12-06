@@ -33,7 +33,7 @@ export function TaskEditor({ task, actions, focusList }: TaskEditorProps): React
 
   function finish(): void {
     finished.current = true;
-    actions.stopEditing();
+    actions.stopEditing(task.id);
     focusList();
   }
 
@@ -78,7 +78,7 @@ export function TaskEditor({ task, actions, focusList }: TaskEditorProps): React
       onBlur={() => {
         if (finished.current) return;
         save();
-        actions.stopEditing();
+        actions.stopEditing(task.id);
       }}
     />
   );

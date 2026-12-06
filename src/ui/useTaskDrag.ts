@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent, RefObject } from 'react';
 import type { DropPosition, FlatTaskRow } from '../domain/types.ts';
 import type { IndentStore } from '../state/useIndentStore.ts';
@@ -11,6 +11,7 @@ interface DropTarget {
 interface DragSession {
   id: string;
   pointerId: number;
+  grip: HTMLButtonElement;
   x: number;
   y: number;
   started: boolean;
@@ -23,6 +24,10 @@ interface TaskDrag {
   move(event: PointerEvent<HTMLDivElement>): void;
   finish(event: PointerEvent<HTMLDivElement>): void;
   cancel(event: PointerEvent<HTMLDivElement>): void;
+}
+
+function releaseCapture({ grip, pointerId }: DragSession): void {
+  if (grip.hasPointerCapture(pointerId)) grip.releasePointerCapture(pointerId);
 }
 
 export function useTaskDrag(
@@ -44,11 +49,23 @@ export function useTaskDrag(
     return { id: row.node.id, position };
   }
 
-  function clear(): void {
+  const clear = useCallback((): void => {
+    const current = session.current;
+    if (!current) return;
     session.current = null;
+    releaseCapture(current);
     setDragId(null);
     setTarget(null);
-  }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('blur', clear);
+    return () => {
+      window.removeEventListener('blur', clear);
+      if (session.current) releaseCapture(session.current);
+      session.current = null;
+    };
+  }, [clear]);
 
   return {
     dragId,
@@ -56,8 +73,9 @@ export function useTaskDrag(
     start(id, event): void {
       if (event.button !== 0 || !event.isPrimary || session.current) return;
       event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      session.current = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, started: false };
+      const { currentTarget: grip, pointerId, clientX: x, clientY: y } = event;
+      grip.setPointerCapture(pointerId);
+      session.current = { id, grip, pointerId, x, y, started: false };
     },
     move(event): void {
       const current = session.current;

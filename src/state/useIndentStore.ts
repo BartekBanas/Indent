@@ -54,7 +54,7 @@ interface StoreActions {
   selectTask(id: string | null): void;
   selectRelative(delta: number): void;
   startEditing(id: string): void;
-  stopEditing(): void;
+  stopEditing(id: string): void;
   setOpacity(opacity: number): void;
   setTheme(theme: ThemeMode): void;
   setShowCompleted(show: boolean): void;
@@ -191,7 +191,9 @@ function createStore(bridge: HostBridge): Store {
       setState({ selectedId: rows[index]?.node.id ?? null });
     },
     startEditing: (id: string): void => setState({ selectedId: id, editingId: id }),
-    stopEditing: (): void => setState({ editingId: null }),
+    stopEditing(id: string): void {
+      if (state.editingId === id) setState({ editingId: null });
+    },
     setOpacity(opacity: number): void {
       if (state.loaded && Number.isFinite(opacity)) settingsSaves.setOpacity(opacity);
     },

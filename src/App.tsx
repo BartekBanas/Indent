@@ -1,5 +1,5 @@
-import { MotionConfig, motion } from 'motion/react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { MotionConfig, motion, useAnimationControls } from 'motion/react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
 import { createHostBridge } from './bridge/hostBridge.ts';
 import type { HostBridge } from './bridge/hostBridge.ts';
@@ -37,8 +37,11 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
   const [bridge] = useState(() => hostBridge ?? createHostBridge());
   const store = useIndentStore(bridge);
   const { phase, quickAddFocusTick, requestHide } = useWindowMotion(bridge, store.flushPendingSaves);
+  const controls = useAnimationControls();
+  const lastReveal = useRef(quickAddFocusTick);
   const [settingsReveal, setSettingsReveal] = useState<number | null>(null);
   const [localFocusTick, setLocalFocusTick] = useState(0);
+  const [quickAddText, setQuickAddText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const settingsId = useId();
@@ -49,6 +52,18 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
   const frameStyle: CSSProperties & { '--surface-opacity': number } = {
     '--surface-opacity': store.settings.opacity,
   };
+
+  useLayoutEffect(() => {
+    if (phase === 'hiding') {
+      void controls.start(WINDOW_HIDDEN, EASE_WINDOW_OUT);
+      return;
+    }
+    if (lastReveal.current !== quickAddFocusTick) {
+      lastReveal.current = quickAddFocusTick;
+      controls.set(WINDOW_HIDDEN);
+    }
+    void controls.start(WINDOW_VISIBLE, SPRING_WINDOW_IN);
+  }, [controls, phase, quickAddFocusTick]);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent): void {
@@ -61,8 +76,12 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
           closeSettings();
           settingsButtonRef.current?.focus();
         } else if (editingId) {
-          stopEditing();
-        } else requestHide();
+          stopEditing(editingId);
+        } else if (quickAddText) {
+          setQuickAddText('');
+        } else {
+          requestHide();
+        }
         return;
       }
       if (altKey || metaKey) return;
@@ -81,13 +100,12 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
     }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [closeSettings, editingId, phase, redo, requestHide, settingsOpen, stopEditing, undo]);
+  }, [closeSettings, editingId, phase, quickAddText, redo, requestHide, settingsOpen, stopEditing, undo]);
 
   return (
     <MotionConfig reducedMotion="user">
       <motion.main className="window-frame" data-theme={theme} style={frameStyle}
-        initial={WINDOW_HIDDEN} animate={phase === 'visible' ? WINDOW_VISIBLE : WINDOW_HIDDEN}
-        transition={phase === 'hiding' ? EASE_WINDOW_OUT : SPRING_WINDOW_IN}>
+        initial={WINDOW_HIDDEN} animate={controls}>
         <WindowChrome bridge={bridge} pinned={store.settings.alwaysOnTop} remaining={store.stats.remaining}
           settingsId={settingsId} settingsOpen={settingsOpen} settingsButtonRef={settingsButtonRef}
           onToggleSettings={() => setSettingsReveal(settingsOpen ? null : quickAddFocusTick)}
@@ -95,12 +113,13 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
         <SettingsPopover id={settingsId} open={settingsOpen} anchorRef={settingsButtonRef} store={store}
           onClose={closeSettings} />
         <QuickAddBar ready={store.loaded} focusTick={quickAddFocusTick + localFocusTick} onAdd={store.addRootTask}
+          text={quickAddText} onChange={setQuickAddText}
           onFocusList={() => {
             const first = store.visibleRows[0];
             if (!first) return;
             listRef.current?.focus({ preventScroll: true });
             store.selectTask(first.node.id);
-          }} onRequestHide={requestHide} />
+          }} />
         <TaskList store={store} listRef={listRef} />
         <UndoToast toast={store.undoToast} onDismiss={store.dismissUndoToast} onUndo={() => {
           undo();

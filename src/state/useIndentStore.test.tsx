@@ -129,7 +129,7 @@ describe('useIndentStore', () => {
 
     act(() => {
       result.current.renameTask(child.id, 'edited');
-      result.current.stopEditing();
+      result.current.stopEditing(child.id);
       result.current.selectRelative(1);
     });
     expect(result.current.selectedId).toBe('next');
@@ -141,6 +141,18 @@ describe('useIndentStore', () => {
     expect(result.current.selectedId).toBe('root');
     act(() => result.current.startEditing(child.id));
     expect(result.current.editingId).toBeNull();
+  });
+
+  it('ignores a stop from an editor that has already been replaced', async () => {
+    const bridge = createMemoryAdapter();
+    await bridge.saveTasks([task('first'), task('second')]);
+    const { result } = await mountStore(bridge);
+    act(() => {
+      result.current.startEditing('first');
+      result.current.startEditing('second');
+      result.current.stopEditing('first');
+    });
+    expect(result.current.editingId).toBe('second');
   });
 
   it('debounces task writes to the newest tree and flushes before the next timer', async () => {
@@ -298,13 +310,9 @@ describe('useWindowMotion', () => {
     const beforeHide = vi.fn((): Promise<void> => save.promise);
     const { result } = renderHook(() => useWindowMotion(bridge, beforeHide));
 
-    expect(result.current.phase).toBe('entering');
-    act(() => { vi.advanceTimersToNextFrame(); });
     expect(result.current.phase).toBe('visible');
     act(() => bridge.emitWindowShown());
-    expect(result.current).toMatchObject({ phase: 'entering', revealKey: 1, quickAddFocusTick: 1 });
-    act(() => { vi.advanceTimersToNextFrame(); });
-    expect(result.current.phase).toBe('visible');
+    expect(result.current).toMatchObject({ phase: 'visible', quickAddFocusTick: 1 });
 
     act(() => {
       bridge.emitWindowHideRequested();
@@ -321,7 +329,7 @@ describe('useWindowMotion', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(115); });
     expect(hide).toHaveBeenCalledTimes(1);
     act(() => bridge.emitWindowShown());
-    expect(result.current).toMatchObject({ phase: 'entering', revealKey: 2, quickAddFocusTick: 2 });
+    expect(result.current).toMatchObject({ phase: 'visible', quickAddFocusTick: 2 });
   });
 
   it('starts a new reveal when shown during an exit and discards the old hide', async () => {

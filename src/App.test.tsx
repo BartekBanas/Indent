@@ -48,7 +48,7 @@ describe('Indent', () => {
     expect(taskRow('Parent')).toHaveAttribute('aria-expanded', 'true');
     expect(taskRow('Child')).toHaveAttribute('aria-selected', 'true');
 
-    await user.keyboard(' ');
+    expect(fireEvent.keyDown(tree, { key: ' ', cancelable: true })).toBe(false);
     const check = within(taskRow('Child')).getByRole('checkbox');
     expect(check).toBeChecked();
     expect(within(taskRow('Parent')).getByText('1/1')).toBeInTheDocument();
@@ -82,6 +82,28 @@ describe('Indent', () => {
     expect(tree).toHaveFocus();
     expect(taskRow('Review')).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('treeitem', { name: 'Untitled task' })).toBeNull();
+  });
+
+  it('keeps focus through inline indentation and cancels unsaved text on Escape', async () => {
+    const { add, tree, user } = await mountApp([createTask('Parent'), createTask('Child')]);
+    await user.type(add, 'Quick Add draft{ArrowDown}{ArrowDown}{F2}');
+    const editor = screen.getByRole('textbox', { name: 'Edit task' });
+
+    await user.type(editor, ' task');
+    expect(fireEvent.keyDown(editor, { key: 'Tab', cancelable: true })).toBe(false);
+    expect(taskRow('Child task')).toHaveAttribute('aria-level', '2');
+    expect(editor).toHaveFocus();
+    expect(fireEvent.keyDown(editor, { key: 'Tab', shiftKey: true, cancelable: true })).toBe(false);
+    expect(taskRow('Child task')).toHaveAttribute('aria-level', '1');
+    expect(editor).toHaveFocus();
+
+    await user.type(editor, ' discarded{Escape}');
+    expect(tree).toHaveFocus();
+    expect(taskRow('Child task')).toBeInTheDocument();
+    expect(add).toHaveValue('Quick Add draft');
+    await user.keyboard('{Escape}');
+    expect(add).toHaveValue('');
+    expect(tree).toHaveFocus();
   });
 
   it('restores a deleted subtree through the undo toast and supports keyboard redo', async () => {
@@ -143,7 +165,7 @@ describe('Indent', () => {
     await user.click(settings.getByRole('button', { name: /Change shortcut/ }));
     await user.keyboard('{Control>}{Shift>}{ArrowUp}{/Shift}{/Control}');
     expect(await settings.findByRole('alert')).toHaveTextContent('Shortcut already in use');
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ shortcut: 'Ctrl+Shift+Up' }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ shortcut: 'Ctrl+Shift+ArrowUp' }));
 
     await user.click(settings.getByRole('button', { name: /Change shortcut/ }));
     await user.keyboard('{Control>}k{/Control}');
@@ -151,19 +173,77 @@ describe('Indent', () => {
     expect(settings.queryByRole('alert')).toBeNull();
   });
 
-  it('refocuses Quick Add when summoned and clears its draft before hiding', async () => {
+  it('replays the reveal after hiding and focuses the same Quick Add input immediately', async () => {
     const { add, bridge, tree, user } = await mountApp([createTask('Today')]);
     const hide = vi.spyOn(bridge, 'hideWindowNow');
-    await user.keyboard('{ArrowDown}');
+    const frame = screen.getByRole('main');
+    await waitFor(() => expect(frame.style.opacity).toBe('1'));
+
+    await user.type(add, 'Draft{ArrowDown}');
     expect(tree).toHaveFocus();
+    act(() => bridge.emitWindowHideRequested());
+    await waitFor(() => expect(hide).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(frame.style.opacity).toBe('0'));
+
     act(() => bridge.emitWindowShown());
     expect(add).toHaveFocus();
+    expect(add).toHaveValue('Draft');
+    expect(frame.style.opacity).toBe('0');
+    await waitFor(() => {
+      expect(frame.style.opacity).toBe('1');
+      expect(frame.style.transform).toBe('none');
+    });
+  });
 
-    await user.type(add, 'Draft{Escape}');
+  it('closes Settings before clearing a Quick Add draft and hides only after both are clear', async () => {
+    const { add, bridge, user } = await mountApp([createTask('Today')]);
+    const hide = vi.spyOn(bridge, 'hideWindowNow');
+    await user.type(add, 'Draft');
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    await user.click(settings);
+    await user.keyboard('{Escape}');
+    expect(settings).toHaveFocus();
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    expect(add).toHaveValue('Draft');
+
+    await user.keyboard('{Escape}');
     expect(add).toHaveValue('');
     expect(hide).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(hide).toHaveBeenCalledTimes(1));
+  });
+
+  it('leaves completed rows settled on load and bursts only after a new check', async () => {
+    const { tree, user } = await mountApp([{ ...createTask('Done'), completed: true }, createTask('Open')]);
+    expect(tree.querySelector('.check-particle')).toBeNull();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown} ');
+    expect(taskRow('Open').querySelectorAll('.check-particle')).toHaveLength(6);
+  });
+
+  it('routes resize handles and titlebar dragging to their own native commands', async () => {
+    const { bridge, user } = await mountApp();
+    const resize = vi.spyOn(bridge, 'startResizeDragging');
+    const move = vi.spyOn(bridge, 'startDragging');
+    const frame = screen.getByRole('main');
+    const handles = frame.querySelectorAll<HTMLElement>('.resize-handle');
+    expect(handles).toHaveLength(8);
+    for (const handle of handles) {
+      fireEvent.pointerDown(handle, { button: 2 });
+      expect(resize).not.toHaveBeenCalled();
+      fireEvent.pointerDown(handle, { button: 0 });
+      expect(resize).toHaveBeenCalledExactlyOnceWith(handle.dataset.side);
+      resize.mockClear();
+    }
+
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    await user.click(settings);
+    expect(settings).toHaveAttribute('aria-expanded', 'true');
+    expect(move).not.toHaveBeenCalled();
+    const header = frame.querySelector('header');
+    expect(header).not.toBeNull();
+    if (header) fireEvent.pointerDown(header, { button: 0 });
+    expect(move).toHaveBeenCalledTimes(1);
   });
 
   it('starts a pointer move at five pixels and ignores descendant drop targets', async () => {
@@ -176,7 +256,12 @@ describe('Indent', () => {
     const hit = vi.fn<() => HTMLElement>().mockReturnValue(destination);
     const previousHit = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
     Object.defineProperty(document, 'elementFromPoint', { value: hit, configurable: true });
-    Object.defineProperty(grip, 'setPointerCapture', { value: vi.fn(), configurable: true });
+    const release = vi.fn();
+    Object.defineProperties(grip, {
+      setPointerCapture: { value: vi.fn() },
+      hasPointerCapture: { value: () => true },
+      releasePointerCapture: { value: release },
+    });
     const pointer = { pointerId: 1, isPrimary: true, clientX: 10 };
 
     try {
@@ -196,8 +281,25 @@ describe('Indent', () => {
       expect(destination.querySelector('.task-drop')).toHaveAttribute('data-position', 'after');
       fireEvent.pointerMove(grip, { ...pointer, clientY: 60 });
       expect(destination.querySelector('.task-drop')).toHaveAttribute('data-position', 'inside');
+
+      for (const cancel of [
+        () => fireEvent.pointerCancel(grip, pointer),
+        () => fireEvent.blur(window),
+        () => fireEvent.lostPointerCapture(grip, pointer),
+      ]) {
+        cancel();
+        expect(taskRow('Branch')).not.toHaveAttribute('data-dragging');
+        expect(tree.querySelector('.task-drop')).toBeNull();
+        fireEvent.pointerUp(grip, { ...pointer, clientY: 60 });
+        expect(taskRow('Branch')).toHaveAttribute('aria-level', '1');
+        fireEvent.pointerDown(grip, { ...pointer, clientY: 10 });
+        fireEvent.pointerMove(grip, { ...pointer, clientY: 60 });
+        expect(taskRow('Branch')).toHaveAttribute('data-dragging', 'true');
+      }
+
       fireEvent.pointerUp(grip, { ...pointer, clientY: 60 });
 
+      expect(release).toHaveBeenCalledTimes(4);
       expect(taskRow('Branch')).toHaveAttribute('aria-level', '2');
       expect(taskRow('Leaf')).toHaveAttribute('aria-level', '3');
       expect(tree.querySelector('.task-drop')).toBeNull();
