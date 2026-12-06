@@ -4,13 +4,15 @@ Indent is a keyboard-first desktop task tree. React owns editing and rendering. 
 
 ## Development paths
 
-Use a checkout path without `#` for `pnpm tauri dev`. Vite can treat `#` in a path as a URL fragment when loading modules, including under `C:\Programming\C#\Indent`. Vitest uses Node's loader if the config path contains `#`. Use explicit file extensions in imports that the tests load.
+Use a checkout path without `#` for `pnpm tauri dev`. Vite can interpret `#` as a URL fragment when it loads modules. On Windows, run Vitest through a temporary junction if the checkout path contains `#`. Vite resolves the real path and the Vitest configuration uses Node's loader for that path. Use explicit file extensions in imports that the tests load.
 
 ## Module map
 
 | Module | Responsibility |
 | --- | --- |
-| `src/` | React entry point and placeholder. Later frontend stages add the task tree, Quick Add, and settings. |
+| `src/main.tsx` and `src/App.tsx` | React entry point, window composition, theme selection, and shortcuts that apply across the window. |
+| `src/ui/` | Window chrome, Quick Add, task outliner and inline editor, pointer drag and drop, settings and shortcut recording, and the undo toast. |
+| `src/styles/` | Theme tokens, window chrome and resize handles, outliner, and overlays. |
 | `src/domain/` | Task tree operations, visible rows, task counts, and undo history. |
 | `src/bridge/` | Typed IPC and event subscriptions. Browser development and tests use an in-memory adapter. |
 | `src/state/` | React state, debounced saves, and window motion. |
@@ -44,7 +46,7 @@ IPC payloads and on-disk fields use camelCase. An empty install starts with sche
 | `toggle_always_on_top` | None | Saved `alwaysOnTop` boolean |
 | `quit_app` | None | Exits the app |
 
-`indent://window-shown` tells the frontend to animate the window in and focus Quick Add. `indent://window-hide-requested` starts a 115 ms exit animation. The frontend flushes pending saves during the animation and calls `hide_window_now` after both finish. These two events carry an empty payload.
+`indent://window-shown` focuses Quick Add and restarts the entrance spring. `indent://window-hide-requested` starts the exit animation. The frontend flushes pending saves and calls `hide_window_now` once the flush and the 115 ms exit delay both finish. Both events carry an empty payload.
 
 The frontend loads state on mount. After a successful settings save, the host emits `indent://settings-changed` with the saved `AppSettings`. The event also covers Always on Top changes from the system tray.
 
@@ -59,8 +61,22 @@ The host owns the global shortcut. A rebind validates the new chord, releases th
 | Scope | Shortcut | Action |
 | --- | --- | --- |
 | Global | `Ctrl+Shift+Space` | Show or focus Indent. If the window is focused, request a hide. |
-| Planned frontend | `Enter` in Quick Add | Add a task. |
-| Planned frontend | `Tab` or `Shift+Tab` on a task | Indent or outdent the task. |
-| Planned frontend | `Up` or `Down` on a task | Move focus between visible tasks. |
-| Planned frontend | `Space` on a task | Toggle completion. |
-| Planned frontend | `Esc` | Close the current editor or panel, or hide the window. |
+| Window | `Escape` | Close Settings, cancel the inline edit, clear the Quick Add draft, or hide to the tray, in that order. While recording a shortcut, Escape cancels the recording first. |
+| Window | `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | Undo or redo a task change. |
+| Outside text fields | `/` or `Ctrl+K` | Focus Quick Add. |
+| Quick Add | `Enter` | Add a task at the top level. |
+| Quick Add | `Down` | Focus the task list and select its first visible task. |
+| Task list | `Up` or `K`, `Down` or `J` | Select the previous or next visible task. |
+| Task list | `Left`, `Right` | Collapse the selected branch or select its parent. Expand the branch or select its first visible child. |
+| Task list | `Alt+Up` or `Alt+Down` | Reorder the task among its siblings. |
+| Task list | `Tab` or `Shift+Tab` | Indent or outdent the selected task. |
+| Task list | `Space` or `Ctrl+Enter` | Toggle completion. |
+| Task list | `Enter` or `F2` | Edit the selected task. |
+| Task list | `O` | Add a child and edit its text. |
+| Task list | `Backspace` or `Delete` | Delete the selected task and its descendants. |
+| Inline editor | `Enter` or `Shift+Enter` | Save the text and open a new sibling or child for editing. With blank text, exit the editor. |
+| Inline editor | `Tab` or `Shift+Tab` | Save the text and indent or outdent while staying in the editor. |
+| Inline editor | `Ctrl+Enter` | Save the text and toggle completion. |
+| Inline editor | `Backspace` with an empty field | Delete the task and its descendants. |
+
+Shortcut recording requires at least one of Ctrl, Alt, Shift, or Super. The recorder accepts letters, digits, function keys, arrows, and supported punctuation, navigation, media, and numpad keys. The host checks whether the operating system can register the chord.
