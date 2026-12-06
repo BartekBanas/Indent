@@ -1,0 +1,167 @@
+.settings-popover, .undo-toast {
+  border: 1px solid var(--hairline);
+  background: var(--popover);
+  backdrop-filter: blur(24px) saturate(135%);
+  box-shadow: var(--rim), var(--elevation);
+}
+
+.settings-popover {
+  position: absolute;
+  z-index: 4;
+  top: 38px;
+  right: 37px;
+  width: min(278px, calc(100% - 46px));
+  padding: 6px 11px;
+  border-radius: 12px;
+  transform-origin: top right;
+  user-select: none;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.settings-row + .settings-row { border-top: 1px solid var(--hairline); }
+
+.opacity-control { display: flex; align-items: center; gap: 9px; }
+.opacity-control output { min-width: 32px; color: var(--muted); font-size: 11px; text-align: right; }
+.opacity-slider {
+  appearance: none;
+  width: 96px;
+  height: 17px;
+  border-radius: 20px;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+}
+.opacity-slider:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+.opacity-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 20px;
+  background: linear-gradient(to right, var(--accent) var(--slider-fill), var(--guide) var(--slider-fill));
+}
+.opacity-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--popover);
+}
+.opacity-slider::-moz-range-track { height: 4px; border-radius: 20px; background: var(--guide); }
+.opacity-slider::-moz-range-progress { height: 4px; border-radius: 20px; background: var(--accent); }
+.opacity-slider::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--accent); }
+
+.theme-options {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 7px;
+  background: var(--control);
+}
+.theme-options button {
+  position: relative;
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.theme-options button:hover, .theme-options button[aria-pressed="true"] { color: var(--text); }
+.theme-thumb {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hairline);
+  border-radius: inherit;
+  background: var(--control-hover);
+  box-shadow: var(--rim), 0 1px 3px rgb(0 0 0 / 8%);
+}
+.theme-label { position: relative; }
+
+.shortcut-button {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  min-height: 25px;
+  padding: 2px 3px;
+  border-radius: 5px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.shortcut-button:hover { background: var(--control); }
+.shortcut-button kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--control);
+  box-shadow: 0 1px 0 var(--hairline);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 15px;
+}
+.shortcut-error {
+  padding: 1px 0 6px;
+  color: var(--danger);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.completed-switch {
+  display: flex;
+  align-items: center;
+  width: 33px;
+  height: 19px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--control-hover);
+  color: var(--muted);
+  transition: background-color 160ms, color 160ms;
+}
+.completed-switch[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.completed-switch span {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+
+.toast-anchor {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 13px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.undo-toast {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 33px;
+  padding: 3px 4px 3px 11px;
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: auto;
+}
+.undo-toast button {
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: var(--accent);
+  font-weight: 650;
+}
+.undo-toast button:hover { background: var(--accent-tint); }

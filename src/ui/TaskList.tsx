@@ -1,8 +1,9 @@
 import { AnimatePresence, LayoutGroup } from 'motion/react';
-import { useId, useLayoutEffect, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactElement, RefObject } from 'react';
 import type { IndentStore } from '../state/useIndentStore.ts';
 import { TaskRow } from './TaskRow.tsx';
+import { useTaskDrag } from './useTaskDrag.ts';
 
 interface TaskListProps {
   store: IndentStore;
@@ -12,6 +13,8 @@ interface TaskListProps {
 export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   const { visibleRows, selectedId, editingId } = store;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const wasEditing = useRef(false);
+  const drag = useTaskDrag(listRef, visibleRows, store.moveToTarget);
   const listId = useId();
   const selectedIndex = visibleRows.findIndex(row => row.node.id === selectedId);
   const selected = visibleRows[selectedIndex];
@@ -26,6 +29,13 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   useLayoutEffect(() => {
     if (activeDomId) document.getElementById(activeDomId)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [activeDomId, selectedIndex, selected?.depth]);
+
+  useLayoutEffect(() => {
+    if (wasEditing.current && !editingId && document.activeElement === document.body) {
+      listRef.current?.focus({ preventScroll: true });
+    }
+    wasEditing.current = editingId !== null;
+  }, [editingId, listRef]);
 
   function focusList(): void {
     listRef.current?.focus({ preventScroll: true });
@@ -90,6 +100,8 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   return (
     <div ref={listRef} role="tree" aria-label="Tasks" aria-activedescendant={activeDomId}
       className="task-list" tabIndex={0} onKeyDown={handleKey}
+      onPointerMove={drag.move} onPointerUp={drag.finish}
+      onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
       onFocus={event => {
         if (event.target === event.currentTarget && !selectedId) store.selectRelative(1);
       }}>
@@ -98,7 +110,9 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
           {visibleRows.map(row => (
             <TaskRow key={row.node.id} domId={`${listId}-${row.node.id}`} row={row} store={store}
               highlightedBranch={highlightedBranch} hasPill={pillId === row.node.id}
-              focusList={focusList} onHover={setHoveredId} />
+              focusList={focusList} onHover={setHoveredId} onGripDown={drag.start}
+              dragging={drag.dragId === row.node.id}
+              dropPosition={drag.target?.id === row.node.id ? drag.target.position : null} />
           ))}
         </AnimatePresence>
       </LayoutGroup>

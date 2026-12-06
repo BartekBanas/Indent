@@ -1,8 +1,8 @@
-import { ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronRight, GripVertical, Plus, X } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
 import { useId } from 'react';
-import type { ReactElement, Ref } from 'react';
-import type { FlatTaskRow } from '../domain/types.ts';
+import type { PointerEvent, ReactElement, Ref } from 'react';
+import type { DropPosition, FlatTaskRow } from '../domain/types.ts';
 import type { IndentStore } from '../state/useIndentStore.ts';
 import { AnimatedCheckbox } from './AnimatedCheckbox.tsx';
 import { SPRING_LAYOUT, SPRING_PILL } from './motion.ts';
@@ -17,18 +17,21 @@ interface TaskRowProps {
   highlightedBranch: ReadonlySet<string>;
   hasPill: boolean;
   store: IndentStore;
+  dragging: boolean;
+  dropPosition: DropPosition | null;
   focusList(): void;
   onHover(id: string | null): void;
+  onGripDown(id: string, event: PointerEvent<HTMLButtonElement>): void;
 }
 
 export function TaskRow({
-  ref, domId, row, highlightedBranch, hasPill, store, focusList, onHover,
+  ref, domId, row, highlightedBranch, hasPill, store, dragging, dropPosition, focusList, onHover, onGripDown,
 }: TaskRowProps): ReactElement {
   const { node, depth, hasChildren, completedDescendants, totalDescendants } = row;
   const { id, text, completed, collapsed } = node;
   const selected = store.selectedId === id;
-  const editing = store.editingId === id;
   const present = useIsPresent();
+  const editing = present && store.editingId === id;
   const labelId = useId();
   const title = text || 'Untitled task';
 
@@ -39,6 +42,7 @@ export function TaskRow({
 
   return (
     <motion.div ref={ref} id={domId} className="task-row" data-task-id={id} role="treeitem"
+      data-dragging={dragging || undefined}
       aria-hidden={!present || undefined} inert={!present || undefined}
       aria-labelledby={editing || !text ? undefined : labelId}
       aria-label={editing || !text ? title : undefined} aria-selected={selected}
@@ -52,6 +56,11 @@ export function TaskRow({
         <motion.div aria-hidden="true" layoutId="active-row-pill" transition={SPRING_PILL}
           className={`task-row-pill${selected ? ' is-selected' : ''}`} />
       )}
+      <button type="button" className="icon-button task-grip" tabIndex={-1}
+        title="Drag task" aria-label={`Drag ${title}`} onPointerDown={event => onGripDown(id, event)}
+        onClick={event => event.stopPropagation()}>
+        <GripVertical size={13} aria-hidden="true" />
+      </button>
       <motion.div className="task-indent" initial={false} animate={{ paddingLeft: depth * INDENT }}
         transition={SPRING_LAYOUT}>
         {row.ancestorIds.map((ancestor, index) => {
@@ -120,6 +129,11 @@ export function TaskRow({
           </button>
         </div>
       </motion.div>
+      {dropPosition && present && (
+        <motion.div className="task-drop" data-position={dropPosition} aria-hidden="true"
+          style={{ left: 18 + depth * INDENT }} layoutId="task-drop-marker"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SPRING_PILL} />
+      )}
     </motion.div>
   );
 }

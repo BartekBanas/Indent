@@ -1,6 +1,6 @@
-import { Minus, Pin } from 'lucide-react';
+import { Minus, Pin, Settings2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { PointerEvent, ReactElement } from 'react';
+import type { PointerEvent, ReactElement, RefObject } from 'react';
 import type { HostBridge } from '../bridge/hostBridge.ts';
 import type { ResizeDirection } from '../domain/types.ts';
 import { SPRING_PILL } from './motion.ts';
@@ -13,12 +13,17 @@ interface WindowChromeProps {
   bridge: HostBridge;
   remaining: number;
   pinned: boolean;
+  settingsId: string;
+  settingsOpen: boolean;
+  settingsButtonRef: RefObject<HTMLButtonElement | null>;
   onTogglePinned(): Promise<boolean>;
+  onToggleSettings(): void;
   onRequestHide(): void;
 }
 
 export function WindowChrome({
-  bridge, remaining, pinned, onTogglePinned, onRequestHide,
+  bridge, remaining, pinned, settingsId, settingsOpen, settingsButtonRef,
+  onTogglePinned, onToggleSettings, onRequestHide,
 }: WindowChromeProps): ReactElement {
   function startDragging(event: PointerEvent<HTMLElement>): void {
     if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
@@ -63,6 +68,11 @@ export function WindowChrome({
             <motion.span initial={false} animate={{ rotate: pinned ? 0 : 35 }} transition={SPRING_PILL}>
               <Pin size={14} aria-hidden="true" />
             </motion.span>
+          </button>
+          <button type="button" className="icon-button" ref={settingsButtonRef} title="Settings" aria-label="Settings"
+            aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls={settingsOpen ? settingsId : undefined}
+            onClick={onToggleSettings}>
+            <Settings2 size={15} aria-hidden="true" />
           </button>
           <button type="button" className="icon-button" title="Hide" aria-label="Hide" onClick={onRequestHide}>
             <Minus size={16} aria-hidden="true" />

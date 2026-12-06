@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './styles/theme.css';
 import './styles/outliner.css';
+import './styles/overlays.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root element');

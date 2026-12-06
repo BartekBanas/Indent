@@ -149,3 +149,41 @@
   pointer-events: auto;
 }
 .task-delete:hover { color: var(--danger); }
+
+.task-grip {
+  position: absolute;
+  top: 5px;
+  left: 2px;
+  z-index: 1;
+  width: 15px;
+  height: 25px;
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 140ms;
+}
+.task-row:hover .task-grip, .task-grip:focus-visible, [data-dragging="true"] .task-grip { opacity: 1; }
+[data-dragging="true"] .task-grip { cursor: grabbing; color: var(--accent); }
+.task-indent { transition: opacity 140ms; }
+[data-dragging="true"] .task-indent { opacity: 0.5; }
+
+.task-drop {
+  position: absolute;
+  z-index: 2;
+  right: 3px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-tint);
+  pointer-events: none;
+}
+.task-drop[data-position="before"] { top: 0; }
+.task-drop[data-position="after"] { bottom: 0; }
+.task-drop[data-position="inside"] {
+  top: 2px;
+  bottom: 2px;
+  height: auto;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent-tint);
+}
