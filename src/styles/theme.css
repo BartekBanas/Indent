@@ -32,22 +32,23 @@ body {
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --surface: rgba(18, 19, 24, var(--surface-opacity));
-  --popover: rgb(29 30 38 / 97%);
-  --hairline: rgba(255, 255, 255, 0.09);
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --elevation: 0 3px 6px rgb(0 0 0 / 31%), 0 12px 30px rgb(0 0 0 / 39%);
-  --text: #f4f5f7;
-  --muted: #8a91a0;
-  --accent: #7691ff;
-  --on-accent: #11182f;
-  --accent-tint: rgb(118 145 255 / 15%);
-  --control: rgb(255 255 255 / 5%);
-  --control-hover: rgb(255 255 255 / 9%);
-  --row-hover: rgb(255 255 255 / 6%);
-  --row-active: rgb(118 145 255 / 12%);
-  --guide: rgb(255 255 255 / 10%);
-  --danger: #ff9a9f;
+  --surface: rgba(9, 10, 13, var(--surface-opacity));
+  --popover: rgb(14 15 19 / 98%);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --elevation: 0 4px 10px rgb(0 0 0 / 50%), 0 16px 36px rgb(0 0 0 / 62%);
+  --text: #f2f4f7;
+  --muted: #767b86;
+  --accent: #00b8ff;
+  --accent-glow: rgb(0 184 255 / 42%);
+  --on-accent: #041018;
+  --accent-tint: rgb(0 184 255 / 14%);
+  --control: rgb(255 255 255 / 4%);
+  --control-hover: rgb(255 255 255 / 8%);
+  --row-hover: rgb(255 255 255 / 4.5%);
+  --row-active: rgb(0 184 255 / 11%);
+  --guide: rgb(255 255 255 / 11%);
+  --danger: #ff6b7a;
 }
 
 [data-theme="light"] {
@@ -59,13 +60,14 @@ body {
   --elevation: 0 3px 6px rgb(24 31 51 / 14%), 0 12px 30px rgb(24 31 51 / 19%);
   --text: #14171f;
   --muted: #667085;
-  --accent: #4b68f5;
+  --accent: #008cff;
+  --accent-glow: rgb(0 140 255 / 30%);
   --on-accent: #fff;
-  --accent-tint: rgb(75 104 245 / 12%);
+  --accent-tint: rgb(0 140 255 / 12%);
   --control: rgb(15 23 42 / 4%);
   --control-hover: rgb(15 23 42 / 8%);
   --row-hover: rgb(15 23 42 / 5%);
-  --row-active: rgb(75 104 245 / 10%);
+  --row-active: rgb(0 140 255 / 10%);
   --guide: rgb(15 23 42 / 12%);
   --danger: #ae3445;
 }
@@ -177,8 +179,8 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 }
 
 .quick-add:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 56%, transparent);
-  box-shadow: 0 0 0 2px var(--accent-tint);
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  box-shadow: 0 0 0 2px var(--accent-tint), 0 0 14px color-mix(in srgb, var(--accent-glow) 45%, transparent);
   color: var(--accent);
 }
 

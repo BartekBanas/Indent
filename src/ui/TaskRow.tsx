@@ -14,7 +14,6 @@ interface TaskRowProps {
   ref?: Ref<HTMLDivElement>;
   domId: string;
   row: FlatTaskRow;
-  highlightedBranch: ReadonlySet<string>;
   hasPill: boolean;
   store: IndentStore;
   dragging: boolean;
@@ -25,7 +24,7 @@ interface TaskRowProps {
 }
 
 export function TaskRow({
-  ref, domId, row, highlightedBranch, hasPill, store, dragging, dropPosition, focusList, onHover, onGripDown,
+  ref, domId, row, hasPill, store, dragging, dropPosition, focusList, onHover, onGripDown,
 }: TaskRowProps): ReactElement {
   const { node, depth, hasChildren, completedDescendants, totalDescendants } = row;
   const { id, text, completed, collapsed } = node;
@@ -63,14 +62,6 @@ export function TaskRow({
       </button>
       <motion.div className="task-indent" initial={false} animate={{ paddingLeft: depth * INDENT }}
         transition={SPRING_LAYOUT}>
-        {row.ancestorIds.map((ancestor, index) => {
-          const end = index === depth - 1 && row.siblingIndex + 1 === row.siblingCount
-            && (collapsed || !hasChildren);
-          return (
-            <span key={ancestor} aria-hidden="true" style={{ left: index * INDENT + 10 }}
-              className={`task-guide${highlightedBranch.has(ancestor) ? ' is-highlighted' : ''}${end ? ' is-end' : ''}`} />
-          );
-        })}
         {hasChildren ? (
           <button type="button" className="icon-button task-disclosure" tabIndex={-1}
             title={collapsed ? 'Expand' : 'Collapse'} aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${title}`}

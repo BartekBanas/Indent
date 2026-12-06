@@ -127,7 +127,11 @@
   color: var(--muted);
   transition: background-color 160ms, color 160ms;
 }
-.completed-switch[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.completed-switch[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
 .completed-switch span {
   width: 13px;
   height: 13px;

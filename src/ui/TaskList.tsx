@@ -19,10 +19,6 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   const selectedIndex = visibleRows.findIndex(row => row.node.id === selectedId);
   const selected = visibleRows[selectedIndex];
   const hovered = visibleRows.find(row => row.node.id === hoveredId);
-  const highlightedBranch = new Set([
-    ...(selected ? [...selected.ancestorIds, selected.node.id] : []),
-    ...(hovered ? [...hovered.ancestorIds, hovered.node.id] : []),
-  ]);
   const pillId = editingId ?? hovered?.node.id ?? selectedId;
   const activeDomId = selectedId === null ? undefined : `${listId}-${selectedId}`;
 
@@ -109,7 +105,7 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
         <AnimatePresence initial={false} mode="popLayout">
           {visibleRows.map(row => (
             <TaskRow key={row.node.id} domId={`${listId}-${row.node.id}`} row={row} store={store}
-              highlightedBranch={highlightedBranch} hasPill={pillId === row.node.id}
+              hasPill={pillId === row.node.id}
               focusList={focusList} onHover={setHoveredId} onGripDown={drag.start}
               dragging={drag.dragId === row.node.id}
               dropPosition={drag.target?.id === row.node.id ? drag.target.position : null} />
