@@ -1,0 +1,151 @@
+.task-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 3px 8px 8px;
+  padding: 0 4px 8px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+
+.task-list:hover { scrollbar-color: var(--guide) transparent; }
+.task-list::-webkit-scrollbar { width: 5px; height: 5px; }
+.task-list::-webkit-scrollbar-thumb { border-radius: 999px; background: transparent; }
+.task-list:hover::-webkit-scrollbar-thumb { background: var(--guide); }
+
+.task-row {
+  position: relative;
+  min-height: 35px;
+  outline: none;
+}
+
+.task-row-pill {
+  position: absolute;
+  inset: 2px 0;
+  border-radius: 8px;
+  background: var(--row-hover);
+  pointer-events: none;
+}
+
+.task-row-pill.is-selected { background: var(--row-active); }
+.task-list:focus-visible .task-row-pill.is-selected { box-shadow: inset 0 0 0 1px var(--accent-tint); }
+
+.task-indent {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 35px;
+  margin-left: 18px;
+}
+
+.task-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--guide);
+  pointer-events: none;
+  transition: background-color 160ms;
+}
+
+.task-guide.is-highlighted { background: color-mix(in srgb, var(--accent) 43%, var(--guide)); }
+.task-guide.is-end { bottom: 50%; }
+
+.task-disclosure { flex: 0 0 20px; width: 20px; height: 24px; }
+.task-check {
+  position: relative;
+  display: grid;
+  flex: 0 0 17px;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--muted) 65%, transparent);
+  color: var(--on-accent);
+  transition: border-color 140ms;
+}
+.task-check:hover, .task-check[aria-checked="true"] { border-color: var(--accent); }
+.task-check-fill {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.task-check svg { position: relative; }
+.check-particle {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.task-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0 3px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 26px;
+  letter-spacing: -0.009em;
+  outline: none;
+}
+
+.task-label {
+  display: block;
+  min-height: 26px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
+}
+
+.task-label.is-completed { color: var(--muted); }
+.task-label { transition: color 180ms; }
+.task-label-text { position: relative; }
+.task-strike {
+  position: absolute;
+  top: 55%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.task-progress {
+  flex: none;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  transition: background-color 160ms, color 160ms;
+}
+.task-progress.is-completed { background: var(--accent-tint); color: var(--accent); }
+
+.task-actions {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  margin-right: 3px;
+}
+.task-actions .icon-button { width: 21px; height: 23px; }
+.task-actions { opacity: 0; pointer-events: none; transition: opacity 140ms; }
+.task-row:hover .task-actions, .task-row:focus-within .task-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.task-delete:hover { color: var(--danger); }
