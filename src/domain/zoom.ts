@@ -8,3 +8,7 @@ export function normalizeZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return DEFAULT_SETTINGS.zoom;
   return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) * 100) / 100;
 }
+
+export function formatZoomPercent(zoom: number): string {
+  return `${Math.round(normalizeZoom(zoom) * 100)}%`;
+}
