@@ -32,7 +32,7 @@ IPC payloads and on-disk fields use camelCase. An empty install starts with sche
 | --- | --- |
 | `AppData` | `version` (integer), `tasks` (`TaskNode[]`), `settings` (`AppSettings`), `windowBounds` (`WindowBounds` or `null`) |
 | `TaskNode` | `id` and `text` (strings), `completed` and `collapsed` (booleans), `createdAt` (Unix milliseconds), `children` (`TaskNode[]`) |
-| `AppSettings` | `opacity` (`0.35` through `1.0`, default `0.90`), `zoom` (`0.75` through `1.50`, default `1.0`), `theme` (`system`, `dark`, or `light`, default `dark`), `shortcut` (default `Ctrl+Shift+Space`), `alwaysOnTop` (default `false`), `showCompleted` (default `true`) |
+| `AppSettings` | `opacity` (`0.35` through `1.0`, default `0.90`), `zoom` (`0.75` through `1.50`, default `1.0`), `theme` (`system`, `dark`, or `light`, default `dark`), `shortcut` (default `Ctrl+Shift+Space`), `alwaysOnTop` (default `false`), `showCompleted` (default `true`), `startup` (`off`, `on`, or `minimized`, default `off`) |
 | `WindowBounds` | `x`, `y`, `width`, and `height` in physical pixels. Positions are signed so monitors to the left of or above the primary display work. |
 
 ## Host interface
@@ -49,6 +49,8 @@ IPC payloads and on-disk fields use camelCase. An empty install starts with sche
 `indent://window-shown` focuses Quick Add and restarts the entrance spring. `indent://window-hide-requested` starts the exit animation. The frontend flushes pending saves and calls `hide_window_now` once the flush and the 115 ms exit delay both finish. Both events carry an empty payload.
 
 The frontend loads state on mount. After a successful settings save, the host emits `indent://settings-changed` with the saved `AppSettings`. The event also covers Always on Top changes from the system tray.
+
+Launch at startup uses `tauri-plugin-autostart`. Any mode other than `off` registers one login entry that passes `--autostart`. When Indent starts with that flag and `startup` is `minimized`, the window stays hidden in the tray until the shortcut or tray icon opens it.
 
 Zoom and opacity share an 80 ms save delay. The host applies the saved zoom to the webview before showing the window and restores the previous zoom if a save fails. In browser development, the window frame uses CSS `zoom`. The **Zoom** slider is below **Opacity**, and clicking the zoom percentage resets it to 100%.
 

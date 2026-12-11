@@ -323,6 +323,17 @@ describe('useIndentStore', () => {
     expect((await bridge.loadState()).settings).toEqual(result.current.settings);
   });
 
+  it('saves the launch at startup mode', async () => {
+    const bridge: MemoryAdapter = createMemoryAdapter();
+    const { result } = await mountStore(bridge);
+    await act(async () => {
+      result.current.setStartup('minimized');
+      await result.current.flushPendingSaves();
+    });
+    expect(result.current.settings.startup).toBe('minimized');
+    expect((await bridge.loadState()).settings.startup).toBe('minimized');
+  });
+
   it('preserves the working shortcut after rejection and clears the error after a retry', async () => {
     const bridge: MemoryAdapter = createMemoryAdapter();
     vi.spyOn(bridge, 'updateSettings').mockRejectedValueOnce('Shortcut already in use');

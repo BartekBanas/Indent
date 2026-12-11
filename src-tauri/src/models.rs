@@ -39,6 +39,15 @@ pub enum ThemeMode {
     Light,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartupMode {
+    #[default]
+    Off,
+    On,
+    Minimized,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
@@ -48,6 +57,7 @@ pub struct AppSettings {
     pub shortcut: String,
     pub always_on_top: bool,
     pub show_completed: bool,
+    pub startup: StartupMode,
 }
 
 impl Default for AppSettings {
@@ -59,6 +69,7 @@ impl Default for AppSettings {
             shortcut: DEFAULT_SHORTCUT.into(),
             always_on_top: false,
             show_completed: true,
+            startup: StartupMode::Off,
         }
     }
 }
@@ -97,6 +108,17 @@ mod tests {
         let settings: AppSettings = serde_json::from_str(r#"{"opacity":0.55}"#).unwrap();
         assert_eq!(settings.opacity, 0.55);
         assert_eq!(settings.zoom, 1.0);
+        assert_eq!(settings.startup, StartupMode::Off);
+    }
+
+    #[test]
+    fn startup_mode_uses_lowercase_json() {
+        let settings: AppSettings = serde_json::from_str(r#"{"startup":"minimized"}"#).unwrap();
+        assert_eq!(settings.startup, StartupMode::Minimized);
+        assert_eq!(
+            serde_json::to_value(StartupMode::On).unwrap(),
+            serde_json::json!("on")
+        );
     }
 
     #[test]

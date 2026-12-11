@@ -1,8 +1,8 @@
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::{
-    models::{AppData, AppSettings, TaskNode, normalize_zoom},
-    shortcut,
+    models::{AppData, AppSettings, StartupMode, TaskNode, normalize_zoom},
+    shortcut, startup,
     storage::AppState,
     tray, window_manager,
 };
@@ -65,7 +65,13 @@ fn save_settings(
     };
     let top_changed = next.always_on_top != current.always_on_top;
     let zoom_changed = (next.zoom - current.zoom).abs() > f64::EPSILON;
+    // On and Minimized share one login entry, so only crossing Off touches the OS.
+    let startup_changed =
+        (next.startup == StartupMode::Off) != (current.startup == StartupMode::Off);
     let save = || -> Result<AppSettings, String> {
+        if startup_changed {
+            startup::apply(app, next.startup)?;
+        }
         if top_changed {
             set_always_on_top(app, &window, next.always_on_top)?;
         }
@@ -95,6 +101,9 @@ fn save_settings(
             if let Err(restore_error) = shortcut::replace_binding(app, active, previous_binding) {
                 error.push_str(&format!(". Could not restore shortcut: {restore_error}"));
             }
+        }
+        if startup_changed && let Err(restore_error) = startup::apply(app, current.startup) {
+            error.push_str(&format!(". {restore_error}"));
         }
         error
     })?;

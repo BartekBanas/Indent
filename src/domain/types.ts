@@ -9,6 +9,8 @@ export interface TaskNode {
 
 export type ThemeMode = 'system' | 'dark' | 'light';
 
+export type StartupMode = 'off' | 'on' | 'minimized';
+
 export interface AppSettings {
   opacity: number;
   zoom: number;
@@ -16,6 +18,7 @@ export interface AppSettings {
   shortcut: string;
   alwaysOnTop: boolean;
   showCompleted: boolean;
+  startup: StartupMode;
 }
 
 export interface WindowBounds {
@@ -39,6 +42,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shortcut: 'Ctrl+Shift+Space',
   alwaysOnTop: false,
   showCompleted: true,
+  startup: 'off',
 };
 
 export const DEFAULT_APP_DATA: AppData = {

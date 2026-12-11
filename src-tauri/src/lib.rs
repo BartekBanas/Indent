@@ -1,6 +1,7 @@
 mod commands;
 mod models;
 mod shortcut;
+mod startup;
 mod storage;
 mod tray;
 mod window_manager;
@@ -12,6 +13,7 @@ use storage::AppState;
 pub fn run() {
     tauri::Builder::default()
         .plugin(shortcut::plugin())
+        .plugin(startup::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::load_state,
             commands::save_tasks,
@@ -35,8 +37,11 @@ pub fn run() {
             }
             tray::setup(handle, data.settings.always_on_top)?;
             shortcut::register_initial_shortcut(handle, &data.settings.shortcut);
+            report(startup::apply(handle, data.settings.startup));
             window.set_zoom(data.settings.zoom)?;
-            window_manager::show_window(&window)?;
+            if !startup::starts_hidden(data.settings.startup, startup::launched_at_login()) {
+                window_manager::show_window(&window)?;
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

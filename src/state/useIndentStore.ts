@@ -8,7 +8,7 @@ import type { HistoryState } from '../domain/history.ts';
 import * as tree from '../domain/taskTree.ts';
 import { DEFAULT_SETTINGS } from '../domain/types.ts';
 import type {
-  AppData, AppSettings, DropPosition, FlatTaskRow, TaskNode, TaskStats, ThemeMode,
+  AppData, AppSettings, DropPosition, FlatTaskRow, StartupMode, TaskNode, TaskStats, ThemeMode,
 } from '../domain/types.ts';
 import { normalizeZoom, ZOOM_STEP } from '../domain/zoom.ts';
 import { createSettingsSaves, createTaskSaves } from './persistence.ts';
@@ -61,6 +61,7 @@ interface StoreActions {
   stepZoom(delta: number): void;
   setTheme(theme: ThemeMode): void;
   setShowCompleted(show: boolean): void;
+  setStartup(startup: StartupMode): void;
   setShortcut(shortcut: string): Promise<ShortcutResult>;
   toggleAlwaysOnTop(): Promise<boolean>;
   flushPendingSaves(): Promise<void>;
@@ -216,6 +217,9 @@ function createStore(bridge: HostBridge): Store {
     },
     setShowCompleted(show: boolean): void {
       if (state.loaded) void settingsSaves.update({ showCompleted: show }).catch(console.error);
+    },
+    setStartup(startup: StartupMode): void {
+      if (state.loaded) void settingsSaves.update({ startup }).catch(console.error);
     },
     async setShortcut(shortcut: string): Promise<ShortcutResult> {
       if (!state.loaded) return { ok: false, error: 'Settings are still loading' };

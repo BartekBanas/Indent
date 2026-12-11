@@ -2,15 +2,53 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactElement, RefObject } from 'react';
 import { DEFAULT_SETTINGS } from '../domain/types.ts';
-import type { ThemeMode } from '../domain/types.ts';
+import type { StartupMode, ThemeMode } from '../domain/types.ts';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../domain/zoom.ts';
 import type { IndentStore } from '../state/useIndentStore.ts';
 import { SPRING_PILL, SPRING_POPOVER } from './motion.ts';
 import { ShortcutRecorder } from './ShortcutRecorder.tsx';
 
-const THEMES: readonly { value: ThemeMode; label: string }[] = [
+const THEMES: readonly SegmentOption<ThemeMode>[] = [
   { value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' },
 ];
+
+const STARTUP_MODES: readonly SegmentOption<StartupMode>[] = [
+  { value: 'off', label: 'Off' }, { value: 'on', label: 'On' }, { value: 'minimized', label: 'Minimized' },
+];
+
+interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface SettingsSegmentsProps<T extends string> {
+  id: string;
+  label: string;
+  options: readonly SegmentOption<T>[];
+  value: T;
+  onChange(value: T): void;
+}
+
+function SettingsSegments<T extends string>({ id, label, options, value, onChange }: SettingsSegmentsProps<T>): ReactElement {
+  return (
+    <div className="settings-row">
+      <span id={id}>{label}</span>
+      <div className="theme-options" role="group" aria-labelledby={id}>
+        <LayoutGroup id={id}>
+          {options.map(option => (
+            <button type="button" key={option.value} aria-pressed={value === option.value}
+              onClick={() => onChange(option.value)}>
+              {value === option.value && (
+                <motion.span className="theme-thumb" layoutId="theme-thumb" transition={SPRING_PILL} />
+              )}
+              <span className="theme-label">{option.label}</span>
+            </button>
+          ))}
+        </LayoutGroup>
+      </div>
+    </div>
+  );
+}
 
 interface SettingsSliderProps {
   id: string;
@@ -59,7 +97,7 @@ interface SettingsPopoverProps {
 export function SettingsPopover({ id, open, anchorRef, store, onClose }: SettingsPopoverProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
-  const { opacity, zoom, theme, shortcut, showCompleted } = store.settings;
+  const { opacity, zoom, theme, shortcut, showCompleted, startup } = store.settings;
 
   useLayoutEffect(() => {
     if (open) sliderRef.current?.focus({ preventScroll: true });
@@ -90,21 +128,7 @@ export function SettingsPopover({ id, open, anchorRef, store, onClose }: Setting
             inputRef={sliderRef} onChange={store.setOpacity} />
           <SettingsSlider id={`${id}-zoom`} label="Zoom" value={zoom} min={MIN_ZOOM} max={MAX_ZOOM} step={ZOOM_STEP}
             onChange={store.setZoom} resetTo={DEFAULT_SETTINGS.zoom} />
-          <div className="settings-row">
-            <span id={`${id}-theme`}>Theme</span>
-            <div className="theme-options" role="group" aria-labelledby={`${id}-theme`}>
-              <LayoutGroup id={id}>
-                {THEMES.map(({ value, label }) => (
-                  <button type="button" key={value} aria-pressed={theme === value} onClick={() => store.setTheme(value)}>
-                    {theme === value && (
-                      <motion.span className="theme-thumb" layoutId="theme-thumb" transition={SPRING_PILL} />
-                    )}
-                    <span className="theme-label">{label}</span>
-                  </button>
-                ))}
-              </LayoutGroup>
-            </div>
-          </div>
+          <SettingsSegments id={`${id}-theme`} label="Theme" options={THEMES} value={theme} onChange={store.setTheme} />
           <ShortcutRecorder shortcut={shortcut} onRecord={store.setShortcut} />
           <div className="settings-row">
             <span id={`${id}-completed`}>Completed</span>
@@ -113,6 +137,8 @@ export function SettingsPopover({ id, open, anchorRef, store, onClose }: Setting
               <motion.span initial={false} animate={{ x: showCompleted ? 14 : 0 }} transition={SPRING_PILL} />
             </button>
           </div>
+          <SettingsSegments id={`${id}-startup`} label="Launch at startup" options={STARTUP_MODES} value={startup}
+            onChange={store.setStartup} />
         </motion.section>
       )}
     </AnimatePresence>
