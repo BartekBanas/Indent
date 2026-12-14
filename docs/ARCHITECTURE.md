@@ -75,14 +75,16 @@ The host owns the global shortcut. A rebind validates the new chord, releases th
 | Quick Add | `Enter` | Add a task at the top level. |
 | Quick Add | `Down` | Focus the task list and select its first visible task. |
 | Task list | `Up` or `K`, `Down` or `J` | Select the previous or next visible task. |
-| Task list | `Left`, `Right` | Collapse the selected branch or select its parent. Expand the branch or select its first visible child. |
+| Task list | `Left` | Collapse an expanded branch. Otherwise, select the parent if there is one. |
+| Task list | `Right` | Expand a collapsed branch. Otherwise, select the first visible child if there is one. |
 | Task list | `Alt+Up` or `Alt+Down` | Reorder the task among its siblings. |
 | Task list | `Tab` or `Shift+Tab` | Indent or outdent the selected task. |
 | Task list | `Space` or `Ctrl+Enter` | Toggle completion. |
 | Task list | `Enter` or `F2` | Edit the selected task. |
 | Task list | `O` | Add a child and edit its text. |
 | Task list | `Backspace` or `Delete` | Delete the selected task and its descendants. |
-| Inline editor | `Enter` or `Shift+Enter` | Save the text and open a new sibling or child for editing. With blank text, exit the editor. |
+| Inline editor | `Enter` | Save and edit a new sibling. If the text is blank, exit the editor. |
+| Inline editor | `Shift+Enter` | Save and edit a new child. If the text is blank, exit the editor. |
 | Inline editor | `Tab` or `Shift+Tab` | Save the text and indent or outdent while staying in the editor. |
 | Inline editor | `Ctrl+Enter` | Save the text and toggle completion. |
 | Inline editor | `Backspace` with an empty field | Delete the task and its descendants. |
