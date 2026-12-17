@@ -204,11 +204,12 @@ export function moveTaskToTarget(
   }
 }
 
-function countTasks(tasks: readonly TaskNode[], descendants?: Map<TaskNode, TaskStats>): TaskStats {
+function countTasks(tasks: readonly TaskNode[], descendants?: Map<TaskNode, TaskStats>, draftId?: string): TaskStats {
   let total: number = 0;
   let completed: number = 0;
   for (const node of tasks) {
-    const children: TaskStats = countTasks(node.children, descendants);
+    if (node.id === draftId) continue;
+    const children: TaskStats = countTasks(node.children, descendants, draftId);
     descendants?.set(node, children);
     total += 1 + children.total;
     completed += Number(node.completed) + children.completed;
@@ -216,10 +217,10 @@ function countTasks(tasks: readonly TaskNode[], descendants?: Map<TaskNode, Task
   return { total, completed, remaining: total - completed };
 }
 
-export function flattenVisibleTasks(tasks: readonly TaskNode[], showCompleted: boolean): FlatTaskRow[] {
+export function flattenVisibleTasks(tasks: readonly TaskNode[], showCompleted: boolean, draftId?: string): FlatTaskRow[] {
   const rows: FlatTaskRow[] = [];
   const descendants: Map<TaskNode, TaskStats> = new Map();
-  countTasks(tasks, descendants);
+  countTasks(tasks, descendants, draftId);
 
   function visit(siblings: readonly TaskNode[], ancestorIds: string[], guideColumns: boolean[]): void {
     const visible: readonly TaskNode[] = showCompleted

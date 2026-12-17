@@ -21,6 +21,7 @@ interface UndoToast {
 interface StoreState {
   loaded: boolean;
   tasks: TaskNode[];
+  draft: { id: string; anchorId: string; preview: TaskNode[] } | null;
   visibleRows: FlatTaskRow[];
   stats: TaskStats;
   settings: AppSettings;
@@ -85,6 +86,7 @@ function createStore(bridge: HostBridge): Store {
   let state: StoreState = {
     loaded: false,
     tasks: history.present,
+    draft: null,
     visibleRows: [],
     stats: { total: 0, completed: 0, remaining: 0 },
     settings: DEFAULT_SETTINGS,
@@ -106,9 +108,20 @@ function createStore(bridge: HostBridge): Store {
 
   function setState(patch: Partial<StoreState>): void {
     const next: StoreState = { ...state, ...patch };
+    // Only the outliner sees the draft. History, counts and saves use the committed tree.
+    const draft = next.draft;
+    if (draft && (next.tasks !== state.tasks || next.editingId !== draft.id || next.selectedId !== draft.id)) {
+      next.draft = null;
+      if (next.tasks === state.tasks && next.selectedId === draft.id) next.selectedId = draft.anchorId;
+    }
     if (next.tasks !== state.tasks) next.stats = tree.computeTaskStats(next.tasks);
-    if (next.tasks !== state.tasks || next.settings.showCompleted !== state.settings.showCompleted) {
-      next.visibleRows = tree.flattenVisibleTasks(next.tasks, next.settings.showCompleted);
+    const showCompleted = next.settings.showCompleted;
+    if (next.tasks !== state.tasks || next.draft !== state.draft || showCompleted !== state.settings.showCompleted) {
+      next.visibleRows = tree.flattenVisibleTasks(next.draft?.preview ?? next.tasks, showCompleted, next.draft?.id);
+      if (next.draft && !isVisible(next.visibleRows, next.draft.id)) {
+        next.draft = null;
+        next.visibleRows = tree.flattenVisibleTasks(next.tasks, showCompleted);
+      }
     }
     if (next.selectedId !== null && !isVisible(next.visibleRows, next.selectedId)) next.selectedId = null;
     if (next.editingId !== next.selectedId) next.editingId = null;
@@ -140,17 +153,27 @@ function createStore(bridge: HostBridge): Store {
     applyHistory(pushHistory(history, tasks));
   }
 
-  function add(
-    result: { tasks: TaskNode[]; createdId: string | null }, editNewTask: boolean,
-  ): string | null {
-    const id: string | null = result.createdId;
-    if (id !== null) {
-      applyHistory(pushHistory(history, result.tasks), {
-        selectedId: id,
-        editingId: editNewTask ? id : null,
-      });
-    }
+  function add(result: { tasks: TaskNode[]; createdId: string | null }): string | null {
+    const { createdId: id, tasks } = result;
+    if (id !== null) applyHistory(pushHistory(history, tasks), { selectedId: id, editingId: null });
     return id;
+  }
+
+  function insertRelative(insert: typeof tree.addChildTask, anchorId: string, text?: string): string | null {
+    if (text !== undefined) return text.trim() ? add(insert(state.tasks, anchorId, text.trim())) : null;
+    const { createdId: id, tasks: preview } = insert(state.tasks, anchorId, '');
+    if (id !== null) setState({ draft: { id, anchorId, preview }, selectedId: id, editingId: id });
+    return id;
+  }
+
+  function changeIndent(id: string, move: typeof tree.indentTask): void {
+    const { draft, tasks } = state;
+    if (draft?.id === id) {
+      const result = move(draft.preview, id);
+      if (result.changed) setState({ draft: { ...draft, preview: result.tasks } });
+    } else {
+      edit(move(tasks, id).tasks);
+    }
   }
 
   async function flushPendingSaves(): Promise<void> {
@@ -169,12 +192,13 @@ function createStore(bridge: HostBridge): Store {
 
   const actions: StoreActions = {
     addRootTask: (text: string): string | null =>
-      state.loaded ? add(tree.addRootTask(state.tasks, text), false) : null,
-    addSiblingTask: (afterId: string, text?: string): string | null =>
-      add(tree.addSiblingTask(state.tasks, afterId, text ?? ''), text === undefined),
-    addChildTask: (parentId: string, text?: string): string | null =>
-      add(tree.addChildTask(state.tasks, parentId, text ?? ''), text === undefined),
-    renameTask: (id: string, text: string): void => edit(tree.renameTask(state.tasks, id, text)),
+      state.loaded && text.trim() ? add(tree.addRootTask(state.tasks, text.trim())) : null,
+    addSiblingTask: (afterId, text) => insertRelative(tree.addSiblingTask, afterId, text),
+    addChildTask: (parentId, text) => insertRelative(tree.addChildTask, parentId, text),
+    renameTask(id, text) {
+      const tasks = state.draft?.id === id ? state.draft.preview : state.tasks;
+      if (text.trim()) edit(tree.renameTask(tasks, id, text.trim()));
+    },
     toggleNote(id: string): void {
       setState({ selectedId: id, editingId: null, openNoteId: state.openNoteId === id ? null : id });
     },
@@ -194,6 +218,10 @@ function createStore(bridge: HostBridge): Store {
     toggleCollapsed: (id: string, collapsed?: boolean): void =>
       edit(tree.toggleTaskCollapsed(state.tasks, id, collapsed)),
     deleteTask(id: string): void {
+      if (state.draft?.id === id) {
+        actions.stopEditing(id);
+        return;
+      }
       const result = tree.deleteTask(state.tasks, id, state.settings.showCompleted);
       if (!result.removed) return;
       const message: string = result.removedCount === 1 ? 'Task deleted' : `${result.removedCount} tasks deleted`;
@@ -203,14 +231,19 @@ function createStore(bridge: HostBridge): Store {
         undoToast: { message, id: ++toastId },
       });
     },
-    indentTask: (id: string): void => edit(tree.indentTask(state.tasks, id).tasks),
-    outdentTask: (id: string): void => edit(tree.outdentTask(state.tasks, id).tasks),
+    indentTask: (id: string): void => changeIndent(id, tree.indentTask),
+    outdentTask: (id: string): void => changeIndent(id, tree.outdentTask),
     moveVertical: (id: string, direction: 'up' | 'down'): void =>
       edit(tree.moveTaskVertical(state.tasks, id, direction).tasks),
     moveToTarget: (dragId: string, targetId: string, position: DropPosition): void =>
       edit(tree.moveTaskToTarget(state.tasks, dragId, targetId, position).tasks),
-    undo: (): void => applyHistory(undoHistory(history), { editingId: null }),
-    redo: (): void => applyHistory(redoHistory(history), { editingId: null }),
+    undo(): void {
+      if (state.draft) actions.stopEditing(state.draft.id);
+      else applyHistory(undoHistory(history), { editingId: null });
+    },
+    redo(): void {
+      if (!state.draft) applyHistory(redoHistory(history), { editingId: null });
+    },
     dismissUndoToast: (): void => setState({ undoToast: null }),
     selectTask(id: string | null): void {
       setState({ selectedId: id });

@@ -43,14 +43,15 @@ export function TaskEditor({ task, actions, focusList }: TaskEditorProps): React
     switch (event.key) {
       case 'Enter':
         event.preventDefault();
-        if (event.ctrlKey) {
-          save();
+        if (!save()) {
+          finish();
+        } else if (event.ctrlKey) {
           actions.toggleCompleted(task.id);
-        } else if (save()) {
+        } else {
           const add = event.shiftKey ? actions.addChildTask : actions.addSiblingTask;
           finished.current = true;
           if (!add(task.id)) finish();
-        } else finish();
+        }
         break;
       case 'Tab':
         event.preventDefault();
@@ -58,7 +59,7 @@ export function TaskEditor({ task, actions, focusList }: TaskEditorProps): React
         (event.shiftKey ? actions.outdentTask : actions.indentTask)(task.id);
         break;
       case 'Backspace':
-        if (draft) return;
+        if (draft && (task.text || draft.trim())) return;
         event.preventDefault();
         finished.current = true;
         actions.deleteTask(task.id);
@@ -73,6 +74,7 @@ export function TaskEditor({ task, actions, focusList }: TaskEditorProps): React
 
   return (
     <input ref={inputRef} className="task-text" aria-label="Edit task" value={draft}
+      placeholder={task.text ? undefined : 'Task name'}
       onChange={event => setDraft(event.target.value)} onKeyDown={handleKey}
       onClick={event => event.stopPropagation()}
       onBlur={() => {

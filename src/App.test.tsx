@@ -84,6 +84,41 @@ describe('Indent', () => {
     expect(screen.queryByRole('treeitem', { name: 'Untitled task' })).toBeNull();
   });
 
+  it('animates blank drafts away on blur without adding an undo entry or stealing focus', async () => {
+    const { add, user } = await mountApp([createTask('Outline')]);
+    await user.click(screen.getByRole('button', { name: 'Add subtask to Outline' }));
+    const draft = taskRow('Untitled task');
+    await user.keyboard('   ');
+    await user.click(add);
+    expect(add).toHaveFocus();
+    expect(draft).toHaveAttribute('aria-hidden', 'true');
+    expect(draft).toHaveAttribute('inert');
+    await waitFor(() => expect(draft).not.toBeInTheDocument());
+    expect(taskRow('Outline')).not.toHaveAttribute('aria-expanded');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it.each(['{Escape}', '{Enter}', '{Shift>}{Enter}{/Shift}', '{Control>}{Enter}{/Control}', '{Backspace}'])(
+    'dismisses a whitespace-only sibling on %s and restores the original selection', async keys => {
+      const { tree, user } = await mountApp([createTask('Outline')]);
+      await user.keyboard('{ArrowDown}{F2}{Enter}   ');
+      expect(screen.getByRole('textbox', { name: 'Edit task' })).toHaveFocus();
+      await user.keyboard(keys);
+      expect(tree).toHaveFocus();
+      expect(taskRow('Outline')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getAllByRole('treeitem')).toHaveLength(1);
+      expect(screen.queryByRole('status')).toBeNull();
+    },
+  );
+
+  it('preserves an existing task and its note when the edited name is blank', async () => {
+    const { user } = await mountApp([{ ...createTask('Outline'), note: 'Keep me' }]);
+    await user.keyboard('{ArrowDown}{F2}');
+    await user.clear(screen.getByRole('textbox', { name: 'Edit task' }));
+    await user.keyboard('  {Enter}n');
+    expect(screen.getByRole('textbox', { name: 'Note for Outline' })).toHaveValue('Keep me');
+  });
+
   it('keeps focus through inline indentation and cancels unsaved text on Escape', async () => {
     const { add, tree, user } = await mountApp([createTask('Parent'), createTask('Child')]);
     await user.type(add, 'Quick Add draft{ArrowDown}{ArrowDown}{F2}');

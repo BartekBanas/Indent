@@ -123,9 +123,11 @@ describe('useIndentStore', () => {
     await bridge.saveTasks([task('root', { collapsed: true }), task('next')]);
     const { result } = await mountStore(bridge);
     act(() => { result.current.addChildTask('root'); });
-    const child: TaskNode = result.current.tasks[0].children[0];
+    const child: TaskNode = result.current.visibleRows[1].node;
     expect(result.current.editingId).toBe(child.id);
     expect(result.current.selectedId).toBe(child.id);
+    expect(result.current.tasks[0].children).toEqual([]);
+    expect(result.current.visibleRows[0].totalDescendants).toBe(0);
 
     act(() => {
       result.current.renameTask(child.id, 'edited');
@@ -141,6 +143,53 @@ describe('useIndentStore', () => {
     expect(result.current.selectedId).toBe('root');
     act(() => result.current.startEditing(child.id));
     expect(result.current.editingId).toBeNull();
+  });
+
+  it('keeps empty names and abandoned drafts out of counts, history and storage', async () => {
+    const bridge = createMemoryAdapter();
+    const root = task('root', { collapsed: true, children: [task('existing')] });
+    await bridge.saveTasks([root]);
+    const save = vi.spyOn(bridge, 'saveTasks');
+    const { result } = await mountStore(bridge);
+    act(() => {
+      expect(result.current.addRootTask('  ')).toBeNull();
+      expect(result.current.addChildTask('root', '')).toBeNull();
+      expect(result.current.addSiblingTask('root', '  ')).toBeNull();
+      result.current.renameTask('root', ' ');
+      result.current.addChildTask('root');
+    });
+    expect(result.current.stats.total).toBe(2);
+    expect(result.current.visibleRows[0].totalDescendants).toBe(1);
+    const id = result.current.visibleRows[2].node.id;
+    act(() => result.current.outdentTask(id));
+    expect(result.current.visibleRows[2].depth).toBe(0);
+    await result.current.flushPendingSaves();
+    act(() => result.current.stopEditing(id));
+    expect(result.current.tasks).toEqual([root]);
+    expect(result.current.visibleRows).toHaveLength(1);
+    expect(result.current.selectedId).toBe('root');
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.undoToast).toBeNull();
+    await vi.runOnlyPendingTimersAsync();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('commits a positioned draft with its name in one undo step', async () => {
+    const bridge = createMemoryAdapter();
+    await bridge.saveTasks([task('root')]);
+    const { result } = await mountStore(bridge);
+    act(() => {
+      const id = result.current.addSiblingTask('root')!;
+      result.current.indentTask(id);
+      result.current.renameTask(id, '  Review  ');
+      result.current.stopEditing(id);
+    });
+    expect(result.current.tasks[0].children[0].text).toBe('Review');
+    act(() => result.current.undo());
+    expect(result.current.tasks).toEqual([task('root')]);
+    expect(result.current.canUndo).toBe(false);
+    act(() => result.current.redo());
+    expect(result.current.tasks[0].children[0].text).toBe('Review');
   });
 
   it('ignores a stop from an editor that has already been replaced', async () => {

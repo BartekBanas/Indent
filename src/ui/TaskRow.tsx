@@ -30,7 +30,8 @@ export function TaskRow({
   const { id, text, completed, collapsed } = node;
   const selected = store.selectedId === id;
   const present = useIsPresent();
-  const editing = present && store.editingId === id;
+  const isDraft = store.draft?.id === id;
+  const editing = isDraft || (present && store.editingId === id);
   const noteOpen = present && store.openNoteId === id;
   const hasNote = Boolean(node.note?.trim());
   const noteAction = noteOpen ? 'Close note' : hasNote ? 'Edit note' : 'Add note';
@@ -57,7 +58,9 @@ export function TaskRow({
       aria-posinset={row.siblingIndex + 1} aria-setsize={row.siblingCount}
       style={{ minWidth: depth * INDENT + 230 }} layout="position" transition={SPRING_LAYOUT}
       initial={{ opacity: 0, y: -6, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97 }} onClick={select}
+      exit={isDraft
+        ? { opacity: 0, y: -5, scale: 0.985, transition: { duration: 0.17, ease: 'easeOut' } }
+        : { opacity: 0, scale: 0.97 }} onClick={select}
       onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}>
       {hasPill && present && (
         <motion.div aria-hidden="true" layoutId="active-row-pill" transition={SPRING_PILL}

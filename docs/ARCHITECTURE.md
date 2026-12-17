@@ -86,7 +86,7 @@ The host owns the global shortcut. A rebind validates the new chord, releases th
 | Note editor | `Escape` or `Ctrl+Enter` | Close the note and focus the list. Clear the text to remove a note. |
 | Note editor | `Ctrl+Z` or `Ctrl+Y` | Undo or redo text edits. After closing, undo in the list restores the previous note in one step. |
 | Task list | `Backspace` or `Delete` | Delete the selected task and its descendants. |
-| Inline editor | `Enter` or `Shift+Enter` | Save the text and open a new sibling or child for editing. With blank text, exit the editor. |
+| Inline editor | `Enter` or `Shift+Enter` | Save the text and open a sibling or child draft. Blank drafts fade away when dismissed and never enter storage or undo history. A blank rename keeps the original title. |
 | Inline editor | `Tab` or `Shift+Tab` | Save the text and indent or outdent while staying in the editor. |
 | Inline editor | `Ctrl+Enter` | Save the text and toggle completion. |
 | Inline editor | `Backspace` with an empty field | Delete the task and its descendants. |
