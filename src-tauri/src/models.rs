@@ -16,6 +16,8 @@ pub fn normalize_zoom(zoom: f64) -> f64 {
 pub struct TaskNode {
     pub id: String,
     pub text: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
     pub completed: bool,
     pub collapsed: bool,
     pub created_at: i64,

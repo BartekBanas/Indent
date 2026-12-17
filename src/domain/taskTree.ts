@@ -107,6 +107,10 @@ export function renameTask(tasks: readonly TaskNode[], id: string, text: string)
   return update(tasks, id, (node: TaskNode): TaskNode => node.text === text ? node : { ...node, text });
 }
 
+export function setTaskNote(tasks: readonly TaskNode[], id: string, note: string): TaskNode[] {
+  return update(tasks, id, node => (node.note ?? '') === note ? node : { ...node, note });
+}
+
 export function toggleTaskCompleted(tasks: readonly TaskNode[], id: string): TaskNode[] {
   return update(tasks, id, (node: TaskNode): TaskNode => ({ ...node, completed: !node.completed }));
 }

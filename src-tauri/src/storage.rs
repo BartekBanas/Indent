@@ -127,6 +127,7 @@ mod tests {
         TaskNode {
             id: id.into(),
             text: format!("Task {id}"),
+            note: String::new(),
             completed: false,
             collapsed: false,
             created_at: 1_764_000_000_000,
@@ -170,7 +171,9 @@ mod tests {
             .update(|data| {
                 let mut parent = task("parent");
                 parent.collapsed = true;
-                parent.children.push(task("child"));
+                let mut child = task("child");
+                child.note = "First line\nSecond line".into();
+                parent.children.push(child);
                 data.tasks.push(parent);
                 data.settings.theme = ThemeMode::Light;
                 data.window_bounds = Some(WindowBounds {
@@ -183,6 +186,11 @@ mod tests {
             .unwrap();
 
         let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert!(json["tasks"][0].get("note").is_none());
+        assert_eq!(
+            json["tasks"][0]["children"][0]["note"],
+            "First line\nSecond line"
+        );
         assert_eq!(
             json["tasks"][0]["children"][0]["createdAt"],
             1_764_000_000_000_i64

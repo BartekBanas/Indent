@@ -31,7 +31,7 @@ IPC payloads and on-disk fields use camelCase. An empty install starts with sche
 | Type | Fields |
 | --- | --- |
 | `AppData` | `version` (integer), `tasks` (`TaskNode[]`), `settings` (`AppSettings`), `windowBounds` (`WindowBounds` or `null`) |
-| `TaskNode` | `id` and `text` (strings), `completed` and `collapsed` (booleans), `createdAt` (Unix milliseconds), `children` (`TaskNode[]`) |
+| `TaskNode` | `id` and `text` (strings), `note` (optional multiline string), `completed` and `collapsed` (booleans), `createdAt` (Unix milliseconds), `children` (`TaskNode[]`) |
 | `AppSettings` | `opacity` (`0.35` through `1.0`, default `0.90`), `zoom` (`0.75` through `1.50`, default `1.0`), `theme` (`system`, `dark`, or `light`, default `dark`), `shortcut` (default `Ctrl+Shift+Space`), `alwaysOnTop` (default `false`), `showCompleted` (default `true`), `startup` (`off`, `on`, or `minimized`, default `off`) |
 | `WindowBounds` | `x`, `y`, `width`, and `height` in physical pixels. Positions are signed so monitors to the left of or above the primary display work. |
 
@@ -81,6 +81,10 @@ The host owns the global shortcut. A rebind validates the new chord, releases th
 | Task list | `Space` or `Ctrl+Enter` | Toggle completion. |
 | Task list | `Enter` or `F2` | Edit the selected task. |
 | Task list | `O` | Add a child and edit its text. |
+| Task list | `N` | Toggle the selected task's note. A blue note icon marks tasks with notes. |
+| Note editor | `Enter` | Insert a line break. Notes autosave as you type. |
+| Note editor | `Escape` or `Ctrl+Enter` | Close the note and focus the list. Clear the text to remove a note. |
+| Note editor | `Ctrl+Z` or `Ctrl+Y` | Undo or redo text edits. After closing, undo in the list restores the previous note in one step. |
 | Task list | `Backspace` or `Delete` | Delete the selected task and its descendants. |
 | Inline editor | `Enter` or `Shift+Enter` | Save the text and open a new sibling or child for editing. With blank text, exit the editor. |
 | Inline editor | `Tab` or `Shift+Tab` | Save the text and indent or outdent while staying in the editor. |

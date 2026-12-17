@@ -26,6 +26,7 @@ interface StoreState {
   settings: AppSettings;
   selectedId: string | null;
   editingId: string | null;
+  openNoteId: string | null;
   canUndo: boolean;
   canRedo: boolean;
   undoToast: UndoToast | null;
@@ -42,6 +43,8 @@ interface StoreActions {
   addSiblingTask(afterId: string, text?: string): string | null;
   addChildTask(parentId: string, text?: string): string | null;
   renameTask(id: string, text: string): void;
+  toggleNote(id: string): void;
+  updateNote(id: string, note: string): void;
   toggleCompleted(id: string): void;
   toggleCollapsed(id: string, collapsed?: boolean): void;
   deleteTask(id: string): void;
@@ -78,6 +81,7 @@ interface Store {
 
 function createStore(bridge: HostBridge): Store {
   let history: HistoryState<TaskNode[]> = createHistory([]);
+  let noteBase: HistoryState<TaskNode[]> | null = null;
   let state: StoreState = {
     loaded: false,
     tasks: history.present,
@@ -86,6 +90,7 @@ function createStore(bridge: HostBridge): Store {
     settings: DEFAULT_SETTINGS,
     selectedId: null,
     editingId: null,
+    openNoteId: null,
     canUndo: false,
     canRedo: false,
     undoToast: null,
@@ -107,12 +112,15 @@ function createStore(bridge: HostBridge): Store {
     }
     if (next.selectedId !== null && !isVisible(next.visibleRows, next.selectedId)) next.selectedId = null;
     if (next.editingId !== next.selectedId) next.editingId = null;
+    if (next.openNoteId !== next.selectedId || next.editingId !== null) next.openNoteId = null;
+    if (next.openNoteId !== state.openNoteId) noteBase = null;
     state = next;
     for (const listener of listeners) listener();
   }
 
   function applyHistory(next: HistoryState<TaskNode[]>, patch: Partial<StoreState> = {}): void {
     if (next === history) return;
+    noteBase = null;
     history = next;
     taskSaves.schedule(next.present);
     setState({
@@ -167,6 +175,21 @@ function createStore(bridge: HostBridge): Store {
     addChildTask: (parentId: string, text?: string): string | null =>
       add(tree.addChildTask(state.tasks, parentId, text ?? ''), text === undefined),
     renameTask: (id: string, text: string): void => edit(tree.renameTask(state.tasks, id, text)),
+    toggleNote(id: string): void {
+      setState({ selectedId: id, editingId: null, openNoteId: state.openNoteId === id ? null : id });
+    },
+    updateNote(id: string, note: string): void {
+      if (state.openNoteId !== id) return;
+      // Autosave each change, but keep the whole editing session as one undo step.
+      const base = noteBase ?? history;
+      const original = tree.findTask(base.present, id);
+      if (!original) return;
+      const next = (original.note ?? '') === note
+        ? base
+        : pushHistory(base, tree.setTaskNote(base.present, id, note));
+      applyHistory(next);
+      noteBase = base;
+    },
     toggleCompleted: (id: string): void => edit(tree.toggleTaskCompleted(state.tasks, id)),
     toggleCollapsed: (id: string, collapsed?: boolean): void =>
       edit(tree.toggleTaskCollapsed(state.tasks, id, collapsed)),

@@ -1,6 +1,7 @@
 export interface TaskNode {
   id: string;
   text: string;
+  note?: string;
   completed: boolean;
   collapsed: boolean;
   createdAt: number;

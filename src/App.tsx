@@ -101,6 +101,7 @@ export default function App({ hostBridge }: { hostBridge?: HostBridge }): ReactE
         return;
       }
       if (ctrlKey && (key === 'z' || key === 'y')) {
+        if (target instanceof HTMLTextAreaElement) return;
         event.preventDefault();
         (key === 'y' || shiftKey ? redo : undo)();
         return;

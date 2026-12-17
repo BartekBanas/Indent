@@ -1,4 +1,4 @@
-import { ChevronRight, GripVertical, Plus, X } from 'lucide-react';
+import { ChevronRight, GripVertical, Plus, StickyNote, X } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
 import { useId } from 'react';
 import type { PointerEvent, ReactElement, Ref } from 'react';
@@ -31,12 +31,20 @@ export function TaskRow({
   const selected = store.selectedId === id;
   const present = useIsPresent();
   const editing = present && store.editingId === id;
+  const noteOpen = present && store.openNoteId === id;
+  const hasNote = Boolean(node.note?.trim());
+  const noteAction = noteOpen ? 'Close note' : hasNote ? 'Edit note' : 'Add note';
   const labelId = useId();
   const title = text || 'Untitled task';
 
   function select(): void {
     focusList();
     store.selectTask(id);
+  }
+
+  function toggleNote(): void {
+    store.toggleNote(id);
+    if (noteOpen) focusList();
   }
 
   return (
@@ -47,7 +55,7 @@ export function TaskRow({
       aria-label={editing || !text ? title : undefined} aria-selected={selected}
       aria-expanded={hasChildren ? !collapsed : undefined} aria-level={depth + 1}
       aria-posinset={row.siblingIndex + 1} aria-setsize={row.siblingCount}
-      style={{ minWidth: depth * INDENT + 208 }} layout="position" transition={SPRING_LAYOUT}
+      style={{ minWidth: depth * INDENT + 230 }} layout="position" transition={SPRING_LAYOUT}
       initial={{ opacity: 0, y: -6, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.97 }} onClick={select}
       onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}>
@@ -103,6 +111,15 @@ export function TaskRow({
           </span>
         )}
         <div className="task-actions">
+          <button type="button" className="icon-button task-note-toggle" tabIndex={-1}
+            title={`${noteAction} (N)`} aria-label={`${noteAction} for ${title}`} aria-keyshortcuts="N"
+            aria-expanded={noteOpen} data-has-note={hasNote || undefined}
+            onClick={event => {
+              event.stopPropagation();
+              toggleNote();
+            }}>
+            <StickyNote size={13} aria-hidden="true" />
+          </button>
           <button type="button" className="icon-button" tabIndex={-1} title="Add subtask"
             aria-label={`Add subtask to ${title}`} onClick={event => {
               event.stopPropagation();
@@ -120,6 +137,21 @@ export function TaskRow({
           </button>
         </div>
       </motion.div>
+      {noteOpen && (
+        <div className="task-note" style={{ marginLeft: depth * INDENT + 63 }}>
+          <textarea autoFocus aria-label={`Note for ${title}`} rows={3}
+            placeholder="Write a note..." value={node.note ?? ''}
+            onClick={event => event.stopPropagation()}
+            onChange={event => store.updateNote(id, event.target.value)}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Escape' || (event.ctrlKey && event.key === 'Enter')) {
+                event.preventDefault();
+                toggleNote();
+              }
+            }} />
+        </div>
+      )}
       {dropPosition && present && (
         <motion.div className="task-drop" data-position={dropPosition} aria-hidden="true"
           style={{ left: 18 + depth * INDENT }} layoutId="task-drop-marker"

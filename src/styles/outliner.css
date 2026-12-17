@@ -131,13 +131,46 @@
   gap: 1px;
   margin-right: 3px;
 }
-.task-actions .icon-button { width: 21px; height: 23px; }
-.task-actions { opacity: 0; pointer-events: none; transition: opacity 140ms; }
-.task-row:hover .task-actions, .task-row:focus-within .task-actions {
+.task-actions .icon-button {
+  width: 21px;
+  height: 23px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms, color 140ms, background-color 140ms;
+}
+.task-row:is(:hover, :focus-within, [aria-selected="true"]) .task-actions .icon-button,
+.task-actions .task-note-toggle[data-has-note] {
   opacity: 1;
   pointer-events: auto;
 }
+.task-note-toggle:is([data-has-note], [aria-expanded="true"]) { color: var(--accent); }
+.task-note-toggle[aria-expanded="true"] { background: var(--accent-tint); }
 .task-delete:hover { color: var(--danger); }
+
+.task-note {
+  position: relative;
+  padding: 0 8px 10px 0;
+}
+.task-note textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  min-height: 66px;
+  max-height: max(66px, min(30vh, 220px));
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 18px;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--guide) transparent;
+  outline: none;
+}
+.task-note textarea:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.task-note textarea::placeholder { color: var(--muted); }
 
 .task-grip {
   position: absolute;

@@ -106,6 +106,56 @@ describe('Indent', () => {
     expect(tree).toHaveFocus();
   });
 
+  it('autosaves separate multiline notes for tasks and subtasks, even when hidden mid-edit', async () => {
+    const parent = { ...createTask('Outline'), children: [createTask('Review')] };
+    const { user, tree, bridge } = await mountApp([parent]);
+    await user.click(screen.getByRole('button', { name: 'Add note for Outline' }));
+    expect(screen.getByRole('textbox', { name: 'Note for Outline' })).toHaveFocus();
+    await user.keyboard('Plan{Enter}  Details{Control>}{Enter}{/Control}');
+    expect(tree).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Edit note for Outline' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(taskRow('Outline')).getByRole('checkbox')).not.toBeChecked();
+
+    await user.keyboard('{ArrowDown}n');
+    const childNote = screen.getByRole('textbox', { name: 'Note for Review' });
+    expect(childNote).toHaveFocus();
+    expect(childNote).toHaveValue('');
+    await user.keyboard('Check dates');
+    const hide = vi.spyOn(bridge, 'hideWindowNow');
+    act(() => bridge.emitWindowHideRequested());
+    await waitFor(() => expect(hide).toHaveBeenCalledOnce());
+    expect((await bridge.loadState()).tasks).toEqual([{
+      ...parent, note: 'Plan\n  Details', children: [{ ...parent.children[0], note: 'Check dates' }],
+    }]);
+
+    cleanup();
+    render(<App hostBridge={bridge} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit note for Review' }));
+    expect(screen.getByRole('textbox', { name: 'Note for Review' })).toHaveValue('Check dates');
+    await user.click(screen.getByRole('button', { name: 'Edit note for Outline' }));
+    expect(screen.queryByRole('textbox', { name: 'Note for Review' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Note for Outline' })).toHaveValue('Plan\n  Details');
+  });
+
+  it('keeps native text undo inside notes and groups note changes for task undo and redo', async () => {
+    const { tree, user } = await mountApp([createTask('Draft')]);
+    await user.keyboard('{ArrowDown}nFirst draft');
+    const note = screen.getByRole('textbox', { name: 'Note for Draft' });
+    expect(fireEvent.keyDown(note, { key: 'z', ctrlKey: true, cancelable: true })).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(tree).toHaveFocus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByRole('button', { name: 'Add note for Draft' })).toBeInTheDocument();
+    await user.keyboard('{Control>}y{/Control}n');
+    const restored = screen.getByRole('textbox', { name: 'Note for Draft' });
+    expect(restored).toHaveValue('First draft');
+    await user.clear(restored);
+    await user.click(screen.getByRole('button', { name: 'Close note for Draft' }));
+    expect(screen.getByRole('button', { name: 'Add note for Draft' })).toBeInTheDocument();
+    await user.keyboard('{Control>}z{/Control}n');
+    expect(screen.getByRole('textbox', { name: 'Note for Draft' })).toHaveValue('First draft');
+  });
+
   it('restores a deleted subtree through the undo toast and supports keyboard redo', async () => {
     const parent = { ...createTask('Draft'), children: [createTask('Review')] };
     const { user, tree } = await mountApp([parent]);

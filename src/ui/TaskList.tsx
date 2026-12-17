@@ -11,7 +11,7 @@ interface TaskListProps {
 }
 
 export function TaskList({ store, listRef }: TaskListProps): ReactElement {
-  const { visibleRows, selectedId, editingId } = store;
+  const { visibleRows, selectedId, editingId, openNoteId } = store;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const wasEditing = useRef(false);
   const drag = useTaskDrag(listRef, visibleRows, store.moveToTarget);
@@ -19,12 +19,12 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   const selectedIndex = visibleRows.findIndex(row => row.node.id === selectedId);
   const selected = visibleRows[selectedIndex];
   const hovered = visibleRows.find(row => row.node.id === hoveredId);
-  const pillId = editingId ?? hovered?.node.id ?? selectedId;
+  const pillId = editingId ?? openNoteId ?? hovered?.node.id ?? selectedId;
   const activeDomId = selectedId === null ? undefined : `${listId}-${selectedId}`;
 
   useLayoutEffect(() => {
     if (activeDomId) document.getElementById(activeDomId)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [activeDomId, selectedIndex, selected?.depth]);
+  }, [activeDomId, selectedIndex, selected?.depth, openNoteId]);
 
   useLayoutEffect(() => {
     if (wasEditing.current && !editingId && document.activeElement === document.body) {
@@ -82,6 +82,9 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
       }
       case 'o':
         store.addChildTask(node.id);
+        break;
+      case 'n':
+        store.toggleNote(node.id);
         break;
       case 'Backspace':
       case 'Delete':
