@@ -81,7 +81,7 @@ The host owns the global shortcut. A rebind validates the new chord, releases th
 | Task list | `Space` or `Ctrl+Enter` | Toggle completion. |
 | Task list | `Enter` or `F2` | Edit the selected task. |
 | Task list | `O` | Add a child and edit its text. |
-| Task list | `N` | Toggle the selected task's note. A blue note icon marks tasks with notes. |
+| Task list | `N` | Toggle the selected task's note. Hover over a task to see its actions. A blue note icon indicates a saved or open note. |
 | Note editor | `Enter` | Insert a line break. Notes autosave as you type. |
 | Note editor | `Escape` or `Ctrl+Enter` | Close the note and focus the list. Clear the text to remove a note. |
 | Note editor | `Ctrl+Z` or `Ctrl+Y` | Undo or redo text edits. After closing, undo in the list restores the previous note in one step. |

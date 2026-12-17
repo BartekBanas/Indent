@@ -138,8 +138,7 @@
   pointer-events: none;
   transition: opacity 140ms, color 140ms, background-color 140ms;
 }
-.task-row:is(:hover, :focus-within, [aria-selected="true"]) .task-actions .icon-button,
-.task-actions .task-note-toggle[data-has-note] {
+.task-row:hover .task-actions .icon-button {
   opacity: 1;
   pointer-events: auto;
 }
