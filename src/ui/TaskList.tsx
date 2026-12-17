@@ -22,6 +22,11 @@ export function TaskList({ store, listRef }: TaskListProps): ReactElement {
   const pillId = editingId ?? openNoteId ?? hovered?.node.id ?? selectedId;
   const activeDomId = selectedId === null ? undefined : `${listId}-${selectedId}`;
 
+  // A row removed under the pointer never gets pointerleave, so drop its hover before undo or expand can restore it.
+  useLayoutEffect(() => {
+    if (hoveredId !== null && !visibleRows.some(row => row.node.id === hoveredId)) setHoveredId(null);
+  }, [hoveredId, visibleRows]);
+
   useLayoutEffect(() => {
     if (activeDomId) document.getElementById(activeDomId)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [activeDomId, selectedIndex, selected?.depth, openNoteId]);

@@ -209,6 +209,18 @@ describe('Indent', () => {
     expect(taskRow('Review')).toHaveAttribute('aria-level', '2');
   });
 
+  it('does not keep a row hovered after its hovered task is removed and restored', async () => {
+    const { user } = await mountApp([createTask('Draft'), createTask('Other')]);
+    await user.hover(taskRow('Draft'));
+    expect(taskRow('Draft').querySelector('.task-row-pill')).not.toBeNull();
+    await user.keyboard('{ArrowDown}{Delete}');
+    expect(screen.queryByRole('treeitem', { name: 'Draft' })).toBeNull();
+
+    await user.keyboard('{Control>}z{/Control}');
+    expect(taskRow('Draft')).toBeInTheDocument();
+    expect(taskRow('Draft').querySelector('.task-row-pill')).toBeNull();
+  });
+
   it('applies opacity, theme, and completed visibility from Settings', async () => {
     const { add, user } = await mountApp([{ ...createTask('Filed'), completed: true }]);
     const button = screen.getByRole('button', { name: 'Settings' });
