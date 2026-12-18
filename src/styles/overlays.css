@@ -1,4 +1,4 @@
-.settings-popover, .undo-toast {
+.settings-popover, .undo-toast, .task-name-popup {
   border: 1px solid var(--hairline);
   background: var(--popover);
   backdrop-filter: blur(24px) saturate(135%);
@@ -174,3 +174,47 @@
   font-weight: 650;
 }
 .undo-toast button:hover { background: var(--accent-tint); }
+
+.task-name-popup {
+  position: absolute;
+  z-index: 6;
+  width: max-content;
+  padding: 5px 9px;
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.009em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-wrap;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity, filter;
+}
+.task-name-popup.is-completed { color: var(--muted); }
+.task-name-popup.is-completed .task-name-popup-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.task-name-popup-text { position: relative; }
+.task-name-popup-arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 2px 0 0 0;
+  background: var(--popover);
+  transform: rotate(45deg);
+}
+.task-name-popup[data-placement="below"] .task-name-popup-arrow {
+  top: -4px;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+.task-name-popup[data-placement="above"] .task-name-popup-arrow {
+  bottom: -4px;
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-radius: 0 0 2px 0;
+}

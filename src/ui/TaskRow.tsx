@@ -7,6 +7,7 @@ import type { IndentStore } from '../state/useIndentStore.ts';
 import { AnimatedCheckbox } from './AnimatedCheckbox.tsx';
 import { SPRING_LAYOUT, SPRING_PILL } from './motion.ts';
 import { TaskEditor } from './TaskEditor.tsx';
+import { TaskNamePopup, useTaskNamePopup } from './TaskNamePopup.tsx';
 
 const INDENT = 22;
 
@@ -37,6 +38,7 @@ export function TaskRow({
   const noteAction = noteOpen ? 'Close note' : hasNote ? 'Edit note' : 'Add note';
   const labelId = useId();
   const title = text || 'Untitled task';
+  const namePopup = useTaskNamePopup(present && !editing && !dragging);
 
   function select(): void {
     focusList();
@@ -92,6 +94,7 @@ export function TaskRow({
         }} />
         {editing ? <TaskEditor task={node} actions={store} focusList={focusList} /> : (
           <span id={labelId} className={`task-text task-label${completed ? ' is-completed' : ''}`}
+            onPointerEnter={namePopup.show} onPointerLeave={namePopup.hide}
             onClick={event => {
               if (!selected) return;
               event.stopPropagation();
@@ -107,6 +110,7 @@ export function TaskRow({
             </span>
           </span>
         )}
+        <TaskNamePopup anchor={namePopup.anchor} instant={namePopup.instant} text={text} completed={completed} />
         {totalDescendants > 0 && (
           <span className={`task-progress count${completedDescendants === totalDescendants ? ' is-completed' : ''}`}
             aria-label={`${completedDescendants} of ${totalDescendants} subtasks complete`}>
