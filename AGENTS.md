@@ -36,6 +36,8 @@ Start-Process (Join-Path $installDir "indent.exe")
 
 After starting Indent, verify `Get-Process -Name indent | Select-Object Id, Path, StartTime` shows the new process running from `%LOCALAPPDATA%\Programs\Indent\indent.exe`.
 
+Leave Indent running when you finish. Right before handback, run the same `Get-Process` check. If Indent isn't running, relaunch it from `%LOCALAPPDATA%\Programs\Indent\indent.exe` and say in the summary that it had exited. If it exits again, report that instead of relaunching it silently.
+
 If tests or the release build fail, do not stop or overwrite the installed binary. Leave the last working app running and report the failure.
 
 ## Autostart

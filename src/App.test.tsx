@@ -221,6 +221,29 @@ describe('Indent', () => {
     expect(taskRow('Draft').querySelector('.task-row-pill')).toBeNull();
   });
 
+  it('shows the full name on hover only when the task label is clipped', async () => {
+    const longName = 'A task name that is far too long for the outliner width';
+    const { user } = await mountApp([createTask(longName), createTask('Short')]);
+    const longLabel = taskRow(longName).querySelector<HTMLElement>('.task-label');
+    const shortLabel = taskRow('Short').querySelector<HTMLElement>('.task-label');
+    if (!longLabel || !shortLabel) throw new Error('Task labels not rendered');
+    Object.defineProperty(longLabel, 'scrollWidth', { configurable: true, value: 400 });
+    Object.defineProperty(longLabel, 'clientWidth', { configurable: true, value: 200 });
+
+    const popup = () => document.querySelector<HTMLElement>('.task-name-popup');
+
+    await user.hover(shortLabel);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    expect(popup()).toBeNull();
+
+    await user.hover(longLabel);
+    await waitFor(() => expect(popup()).toHaveTextContent(longName));
+    expect(longLabel).not.toHaveAttribute('title');
+
+    await user.unhover(longLabel);
+    await waitFor(() => expect(popup()).toBeNull());
+  });
+
   it('applies opacity, theme, and completed visibility from Settings', async () => {
     const { add, user } = await mountApp([{ ...createTask('Filed'), completed: true }]);
     const button = screen.getByRole('button', { name: 'Settings' });
